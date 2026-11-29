@@ -11,6 +11,7 @@ interface MobileBriefSheetProps {
   onClose: () => void;
   onFormValuesChange?: (values: Partial<ContactFormValues>) => void;
   onSubmitSuccess: (frozenTimecode?: string) => void;
+  getCurrentTimecode?: () => string;
   currentTimecode?: string;
   reducedMotion?: boolean;
 }
@@ -20,6 +21,7 @@ export function MobileBriefSheet({
   onClose,
   onFormValuesChange,
   onSubmitSuccess,
+  getCurrentTimecode,
   currentTimecode,
   reducedMotion = false,
 }: MobileBriefSheetProps) {
@@ -124,11 +126,13 @@ export function MobileBriefSheet({
               </div>
 
               <ContactForm
+                idPrefix="mobile-"
                 onFormValuesChange={onFormValuesChange}
                 onSubmitSuccess={(tc) => {
                   onClose();
                   onSubmitSuccess(tc);
                 }}
+                getCurrentTimecode={getCurrentTimecode}
                 currentTimecode={currentTimecode}
                 reducedMotion={reducedMotion}
               />

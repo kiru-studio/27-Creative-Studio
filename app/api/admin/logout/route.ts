@@ -6,6 +6,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   }
   const response = NextResponse.json({ authenticated: false });
-  clearAdminSession(response);
+  clearAdminSession(response, request);
   return response;
 }

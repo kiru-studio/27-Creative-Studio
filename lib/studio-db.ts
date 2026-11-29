@@ -471,11 +471,11 @@ export async function updateShootStatus(
 // 4. EXECUTIVE ANALYTICS
 // ==========================================
 
-export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
-  const inquiries = await getInquiries();
-  const shoots = await getShoots();
-  const clients = await getClients();
-
+export function summarizeAnalytics(
+  inquiries: InquiryRecord[],
+  shoots: ShootRecord[],
+  clients: ClientRecord[],
+): AnalyticsSummary {
   const totalInquiries = inquiries.length;
   const newLeads = inquiries.filter((i) => i.status === "new").length;
 
@@ -495,8 +495,9 @@ export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
     .filter((i) => i.status !== "lost" && i.status !== "delivered")
     .reduce((sum, i) => sum + (Number(i.deal_value) || 0), 0);
 
+  // Only count delivered inquiry deals alongside retained client revenue to prevent overlapping shoot_booked deals
   const wonFromInquiries = inquiries
-    .filter((i) => i.status === "delivered" || i.status === "shoot_booked")
+    .filter((i) => i.status === "delivered")
     .reduce((sum, i) => sum + (Number(i.deal_value) || 0), 0);
 
   const clientRevenue = clients.reduce((sum, c) => sum + (Number(c.total_revenue) || 0), 0);
@@ -515,6 +516,15 @@ export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
   };
 }
 
+export async function getAnalyticsSummary(): Promise<AnalyticsSummary> {
+  const [inquiries, shoots, clients] = await Promise.all([
+    getInquiries(),
+    getShoots(),
+    getClients(),
+  ]);
+  return summarizeAnalytics(inquiries, shoots, clients);
+}
+
 // ==========================================
 // 5. SHOOT GEAR PACKING TOGGLE
 // ==========================================
@@ -523,33 +533,46 @@ export async function toggleShootGear(
   shootId: string,
   gearItem: string
 ): Promise<ShootRecord | null> {
+  let packed: string[] = [];
   const store = readLocalStore();
   const idx = store.shoots.findIndex((s) => s.id === shootId);
-  if (idx === -1) return null;
 
-  const shoot = store.shoots[idx];
-  const packed = new Set(shoot.packed_gear || []);
-  if (packed.has(gearItem)) {
-    packed.delete(gearItem);
-  } else {
-    packed.add(gearItem);
+  if (idx !== -1) {
+    const set = new Set(store.shoots[idx].packed_gear || []);
+    if (set.has(gearItem)) set.delete(gearItem);
+    else set.add(gearItem);
+    packed = Array.from(set);
+    store.shoots[idx].packed_gear = packed;
+    writeLocalStore(store);
   }
-  shoot.packed_gear = Array.from(packed);
-  store.shoots[idx] = shoot;
-  writeLocalStore(store);
 
-  // Sync with Supabase if configured
   const supabase = getSupabase();
   if (supabase) {
     try {
-      await supabase
+      if (idx === -1) {
+        const { data } = await supabase
+          .from("shoots")
+          .select("*")
+          .eq("id", shootId)
+          .single();
+        if (!data) return null;
+        const set = new Set<string>(Array.isArray(data.packed_gear) ? data.packed_gear : []);
+        if (set.has(gearItem)) set.delete(gearItem);
+        else set.add(gearItem);
+        packed = Array.from(set);
+      }
+
+      const { data: updated, error } = await supabase
         .from("shoots")
-        .update({ notes: `Packed items: ${shoot.packed_gear.join(", ")}` })
-        .eq("id", shootId);
+        .update({ packed_gear: packed })
+        .eq("id", shootId)
+        .select()
+        .single();
+      if (!error && updated) return updated as ShootRecord;
     } catch {}
   }
 
-  return shoot;
+  return idx !== -1 ? store.shoots[idx] : null;
 }
 
 // ==========================================
@@ -557,35 +580,25 @@ export async function toggleShootGear(
 // ==========================================
 
 export async function syncClientSocials(clientId: string): Promise<ClientRecord | null> {
-  const store = readLocalStore();
-  const idx = store.clients.findIndex((c) => c.id === clientId);
-  if (idx === -1) return null;
-
-  const client = store.clients[idx];
-  // Calculate simulated live follower growth based on viral reel performance
-  const boost = Math.floor(Math.random() * 150) + 50;
-  client.live_followers = (client.live_followers || 1000) + boost;
-  if (client.follower_start > 0) {
-    client.growth_multiplier = Number((client.live_followers / client.follower_start).toFixed(1));
-  }
-  client.total_posts = (client.total_posts || 50) + 1;
-  store.clients[idx] = client;
-  writeLocalStore(store);
-
   const supabase = getSupabase();
   if (supabase) {
     try {
-      await supabase
+      const { data, error } = await supabase
         .from("clients")
-        .update({
-          live_followers: client.live_followers,
-          growth_multiplier: client.growth_multiplier,
-          total_posts: client.total_posts,
-        })
-        .eq("id", clientId);
+        .select("*")
+        .eq("id", clientId)
+        .single();
+      if (!error && data) return data as ClientRecord;
     } catch {}
   }
 
+  const store = readLocalStore();
+  const client = store.clients.find((c) => c.id === clientId);
+  if (!client) return null;
+  if (client.follower_start > 0 && client.live_followers > 0) {
+    client.growth_multiplier = Number((client.live_followers / client.follower_start).toFixed(1));
+    writeLocalStore(store);
+  }
   return client;
 }
 
@@ -636,6 +649,28 @@ export async function createTeamMember(
     joined_at: new Date().toISOString(),
   };
 
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      const { data, error } = await supabase
+        .from("profiles")
+        .insert([
+          {
+            full_name: newMember.name,
+            email: newMember.email,
+            phone: newMember.phone,
+            role: newMember.role,
+            title: newMember.title,
+          },
+        ])
+        .select()
+        .single();
+      if (!error && data?.id) {
+        newMember.id = data.id;
+      }
+    } catch {}
+  }
+
   store.team_members.push(newMember);
   writeLocalStore(store);
   return newMember;
@@ -648,23 +683,48 @@ export async function updateTeamMemberRole(
 ): Promise<TeamMember | null> {
   const store = readLocalStore();
   const idx = store.team_members.findIndex((m) => m.id === id);
-  if (idx === -1) return null;
-
-  store.team_members[idx].role = role;
-  if (title) store.team_members[idx].title = title;
-  writeLocalStore(store);
+  if (idx !== -1) {
+    store.team_members[idx].role = role;
+    if (title) store.team_members[idx].title = title;
+    writeLocalStore(store);
+  }
 
   const supabase = getSupabase();
   if (supabase) {
     try {
-      await supabase.from("profiles").update({ role }).eq("id", id);
+      const { data, error } = await supabase
+        .from("profiles")
+        .update({ role, ...(title ? { title } : {}) })
+        .eq("id", id)
+        .select()
+        .single();
+      if (!error && data && idx === -1) {
+        return {
+          id: data.id,
+          name: data.full_name || "Team Member",
+          email: data.email || "",
+          phone: data.phone || "",
+          role: data.role as TeamRole,
+          title: data.title || "",
+          status: "active",
+          assigned_leads_count: 0,
+          assigned_shoots_count: 0,
+          joined_at: data.created_at || new Date().toISOString(),
+        };
+      }
     } catch {}
   }
 
-  return store.team_members[idx];
+  return idx !== -1 ? store.team_members[idx] : null;
 }
 
 export async function deleteTeamMember(id: string): Promise<boolean> {
+  const supabase = getSupabase();
+  if (supabase) {
+    try {
+      await supabase.from("profiles").delete().eq("id", id);
+    } catch {}
+  }
   const store = readLocalStore();
   store.team_members = store.team_members.filter((m) => m.id !== id);
   writeLocalStore(store);

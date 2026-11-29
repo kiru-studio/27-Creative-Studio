@@ -122,7 +122,7 @@ export default function TermsOfServicePage() {
             </h2>
             <ul className="list-disc pl-5 space-y-1.5 text-[#A9A7A0]">
               <li><strong>Turnaround:</strong> Standard first cuts of reels are delivered within 3 to 5 business days following shoot completion.</li>
-              <li><strong>Included Revisions:</strong> Every video package includes up to <strong>two (2) rounds of reasonable revisions</strong> (e.g., audio mix adjustment, pacing cuts, text caption typos, color balance tweaks).</li>
+              <li><strong>Included Revisions:</strong> Every video package includes <strong>one (1) round of included review revisions</strong> with timecoded notes (e.g., audio mix adjustment, pacing cuts, text caption typos, color balance tweaks).</li>
               <li><strong>Out-of-Scope Revisions:</strong> Requests for complete conceptual rework or re-shooting scenes after sign-off will be quoted as an add-on sprint.</li>
             </ul>
           </section>

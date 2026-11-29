@@ -4,7 +4,6 @@ import {
   Big_Shoulders,
   Figtree,
   Martian_Mono,
-  Cinzel,
   Bebas_Neue,
   Poppins,
 } from 'next/font/google'
@@ -16,7 +15,6 @@ import './globals.css'
 const displayFont = Big_Shoulders({
   subsets: ['latin'],
   display: 'swap',
-  adjustFontFallback: false,
   variable: '--font-next-display',
 })
 
@@ -30,12 +28,6 @@ const monoFont = Martian_Mono({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-next-mono',
-})
-
-const cinzelFont = Cinzel({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-cinzel',
 })
 
 const bebasFont = Bebas_Neue({
@@ -156,10 +148,11 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en-IN">
-      <body
-        className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${cinzelFont.variable} ${bebasFont.variable} ${poppinsFont.variable} antialiased`}
-      >
+    <html
+      lang="en-IN"
+      className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${bebasFont.variable} ${poppinsFont.variable}`}
+    >
+      <body className="antialiased">
         {children}
         <CookieBanner />
         <AnalyticsTracker />

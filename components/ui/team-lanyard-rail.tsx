@@ -664,8 +664,10 @@ function getCanvaCardData(item: LanyardMember) {
 
 const BadgeFaces = React.memo(function BadgeFaces({
   item,
+  isFlipped = false,
 }: {
   item: LanyardMember;
+  isFlipped?: boolean;
 }) {
   const portraitSrc = item.portrait || item.image;
   const canva = getCanvaCardData(item);
@@ -682,16 +684,16 @@ const BadgeFaces = React.memo(function BadgeFaces({
   const bioText =
     (item.bio ?? "").trim() ||
     "Directs and shoots high engagement reels across Thoothukudi. Capturing chef craft, customer handovers, and showroom energy on prime cinema glass.";
-  const bioClamp = bioText.length > 250 ? 9 : bioText.length > 180 ? 8 : 7;
+  const bioClamp = bioText.length > 260 ? 11 : bioText.length > 180 ? 9 : 7;
   const bioSize =
-    bioText.length > 250
-      ? "calc(13.8 * var(--p))"
+    bioText.length > 260
+      ? "max(7.2px, calc(15.2 * var(--p)))"
       : bioText.length > 180
-      ? "calc(15.2 * var(--p))"
+      ? "max(8.2px, calc(16.6 * var(--p)))"
       : bioText.length > 110
-      ? "calc(16.8 * var(--p))"
-      : "calc(18.5 * var(--p))";
-  const bioLineHeight = bioText.length > 250 ? 1.36 : 1.44;
+      ? "max(9.2px, calc(17.8 * var(--p)))"
+      : "max(10px, calc(19.2 * var(--p)))";
+  const bioLineHeight = bioText.length > 260 ? 1.24 : 1.32;
 
   const cardVars = {
     "--p": "0.1692cqw",
@@ -1225,6 +1227,7 @@ const BadgeFaces = React.memo(function BadgeFaces({
       {/* ================= BACK FACE (Dark Cinema Titanium Architecture) ================= */}
       <div
         data-face="back"
+        aria-hidden={!isFlipped}
         className="absolute inset-0 overflow-hidden select-none [backface-visibility:hidden]"
         style={{
           ...cardVars,
@@ -1395,13 +1398,13 @@ const BadgeFaces = React.memo(function BadgeFaces({
           className="pointer-events-none absolute flex flex-col justify-between overflow-hidden"
           style={{
             left: "calc(200 * var(--p))",
-            top: "calc(205 * var(--p))",
+            top: "calc(190 * var(--p))",
             width: "calc(355 * var(--p))",
-            height: "calc(430 * var(--p))",
+            height: "calc(448 * var(--p))",
             background: "rgba(10, 11, 16, 0.65)",
             border: "1px solid rgba(255, 255, 255, 0.12)",
             borderRadius: "calc(10 * var(--p))",
-            padding: "calc(18 * var(--p))",
+            padding: "calc(14 * var(--p)) calc(15 * var(--p))",
             zIndex: 25,
           }}
         >
@@ -1450,7 +1453,7 @@ const BadgeFaces = React.memo(function BadgeFaces({
               style={{
                 margin: 0,
                 fontFamily: "var(--display)",
-                fontSize: "calc(46 * var(--p))",
+                fontSize: "calc(38 * var(--p))",
                 lineHeight: 1,
               }}
             >
@@ -1459,7 +1462,7 @@ const BadgeFaces = React.memo(function BadgeFaces({
             <p
               className="w-full text-[#E5E7EB]"
               style={{
-                marginTop: "calc(10 * var(--p))",
+                marginTop: "calc(6 * var(--p))",
                 fontFamily: "var(--sans)",
                 fontSize: bioSize,
                 lineHeight: bioLineHeight,
@@ -1632,8 +1635,11 @@ const BadgeFaces = React.memo(function BadgeFaces({
           href={instaHref}
           target="_blank"
           rel="noopener noreferrer"
+          tabIndex={isFlipped ? 0 : -1}
           onClick={(e) => e.stopPropagation()}
-          className="group absolute flex items-center pointer-events-auto transition-all duration-300 hover:border-[#C6FF3D] hover:shadow-[0_0_15px_rgba(198,255,61,0.25)]"
+          className={`group absolute flex items-center transition-all duration-300 hover:border-[#C6FF3D] hover:shadow-[0_0_15px_rgba(198,255,61,0.25)] ${
+            isFlipped ? "pointer-events-auto" : "pointer-events-none"
+          }`}
           style={{
             left: "calc(64 * var(--p))",
             top: "calc(818 * var(--p))",
@@ -1839,7 +1845,7 @@ export function TeamLanyardRail({
   const straps = React.useRef<(HTMLSpanElement | null)[]>([]);
   const cords = React.useRef<(HTMLSpanElement | null)[]>([]);
   const hangs = React.useRef<(HTMLSpanElement | null)[]>([]);
-  const buttons = React.useRef<(HTMLButtonElement | null)[]>([]);
+  const buttons = React.useRef<(HTMLElement | null)[]>([]);
   const flips = React.useRef<(HTMLSpanElement | null)[]>([]);
   const shadows = React.useRef<(HTMLSpanElement | null)[]>([]);
   const sim = React.useRef(emptySim());
@@ -2633,7 +2639,7 @@ export function TeamLanyardRail({
       const dx = event.clientX - p.x;
       const dy = event.clientY - p.y;
       if (!p.mode && Math.hypot(dx, dy) > 8) {
-        if (Math.abs(dy) > Math.abs(dx))
+        if (Math.abs(dy) > Math.abs(dx) * (L.size.carousel ? 1.4 : 1))
           p.mode = dy > 0 && p.index >= 0 ? "pull" : "none";
         else
           p.mode = L.size.carousel
@@ -2784,7 +2790,7 @@ export function TeamLanyardRail({
       const n = L.count;
       const current = L.active ?? L.carouselIndex;
       const by =
-        Math.abs(dx) > 40 || Math.abs(p.v) > 0.45 ? (dx < 0 ? 1 : -1) : 0;
+        Math.abs(dx) > 32 || Math.abs(p.v) > 0.35 ? (dx < 0 ? 1 : -1) : 0;
       pointer.current.swipe = 0;
       const next = L.cyclic
         ? (((current + by) % n) + n) % n
@@ -3187,12 +3193,12 @@ export function TeamLanyardRail({
                     <MetallicLobsterClasp u={g.u} />
                   </div>
 
-                  {/* Tactile Badge Button (Interactive 3D Card) */}
-                  <button
+                  {/* Tactile Badge Card (Interactive 3D Card — semantic role="button" avoids invalid nested <a>) */}
+                  <div
                     ref={(node) => {
                       buttons.current[i] = node;
                     }}
-                    type="button"
+                    role="button"
                     data-badge={i}
                     data-flipped={isFlipped ? "true" : "false"}
                     data-active={isActive || undefined}
@@ -3272,9 +3278,9 @@ export function TeamLanyardRail({
                         }deg)`,
                       }}
                     >
-                      <BadgeFaces item={item} />
+                      <BadgeFaces item={item} isFlipped={isFlipped} />
                     </span>
-                  </button>
+                  </div>
                 </span>
               </span>
             </div>

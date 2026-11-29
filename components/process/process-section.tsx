@@ -19,6 +19,7 @@ export function ProcessSection({
   heading = siteContent.ui?.processHeading || "Speed without the scramble.",
 }: ProcessSectionProps) {
   const containerRef = useRef<HTMLElement>(null);
+  const programmaticScrollUntilRef = useRef(0);
   const [activeStepIndex, setActiveStepIndex] = useState(0);
   const [isMobile, setIsMobile] = useState(false);
   const prefersReduced = useHydratedReducedMotion();
@@ -33,6 +34,7 @@ export function ProcessSection({
         return {
           ...step,
           title: speedItem.title || step.title,
+          meta: speedItem.meta || step.meta,
           description: speedItem.body || step.description,
           tagline: speedItem.body || step.tagline,
           stepNumber: step.stepNumber,
@@ -68,6 +70,7 @@ export function ProcessSection({
   // Map scroll progress to active step on desktop
   useMotionValueEvent(scrollYProgress, "change", (progress) => {
     if (isMobile || shouldReduceMotion) return;
+    if (Date.now() < programmaticScrollUntilRef.current) return;
     const stepProgress = Math.min(
       totalSteps - 1,
       Math.max(0, Math.floor(progress * totalSteps))
@@ -82,6 +85,7 @@ export function ProcessSection({
     setActiveStepIndex(index);
     if (isMobile || shouldReduceMotion || !containerRef.current) return;
 
+    programmaticScrollUntilRef.current = Date.now() + 900;
     const container = containerRef.current;
     const rect = container.getBoundingClientRect();
     const containerTop = window.scrollY + rect.top;
@@ -124,7 +128,7 @@ export function ProcessSection({
         }`}
       >
         {/* Top Content: Eyebrow and Heading */}
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[var(--content-width)] mx-auto px-[var(--page-gutter)]">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-2">
             <div>
               <div className="overflow-mask-inline">
@@ -157,7 +161,7 @@ export function ProcessSection({
         </div>
 
         {/* Main Grid: Left Column (~55%) Camera & Tabs, Right Column (~40%) Step Panel */}
-        <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 my-auto py-6">
+        <div className="w-full max-w-[var(--content-width)] mx-auto px-[var(--page-gutter)] my-auto py-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
             {/* Left Column: Camera Illustration & Step Tabs */}
             <div className="lg:col-span-7 flex flex-col items-center justify-center">

@@ -24,6 +24,7 @@ export interface ProcessStep {
   stepNumber: string;
   title: string;
   tagline: string;
+  meta?: string;
   description: string;
   days: Record<TurnaroundFormatId, string>;
   happens: string[];

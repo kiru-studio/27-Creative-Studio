@@ -3,8 +3,8 @@ import masterContent from "@/content/site-content.json";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  isAdminRequest,
   isSameOriginRequest,
+  requireAdminPermission,
 } from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
@@ -21,9 +21,8 @@ function isValidContent(content: unknown): boolean {
 }
 
 export async function GET(request: Request) {
-  if (!isAdminRequest(request)) {
-    return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
-  }
+  const auth = await requireAdminPermission(request, "canPublishCMS");
+  if (!auth.ok) return auth.response;
 
   try {
     const filePath = path.join(process.cwd(), "content", "site-content.json");
@@ -43,9 +42,11 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  if (!isAdminRequest(request) || !isSameOriginRequest(request)) {
-    return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   }
+  const auth = await requireAdminPermission(request, "canPublishCMS");
+  if (!auth.ok) return auth.response;
 
   let content: unknown;
   try {

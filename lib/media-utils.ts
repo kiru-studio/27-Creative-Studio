@@ -59,10 +59,10 @@ export function parseMediaUrl(url: string, explicitType?: "video" | "image"): Pa
     };
   }
 
-  // Cloudinary detection & poster helper
+  // Cloudinary detection & poster helper (supports optional query string parameters)
   let posterSuggestion: string | undefined;
-  if (/res\.cloudinary\.com/i.test(trimmed) && /\.(mp4|webm|mov)$/i.test(trimmed)) {
-    posterSuggestion = trimmed.replace(/\.(mp4|webm|mov)$/i, ".jpg");
+  if (/res\.cloudinary\.com/i.test(trimmed) && /\.(mp4|webm|mov)(\?.*)?$/i.test(trimmed)) {
+    posterSuggestion = trimmed.replace(/\.(mp4|webm|mov)(\?.*)?$/i, ".jpg");
   }
 
   const isVideo =

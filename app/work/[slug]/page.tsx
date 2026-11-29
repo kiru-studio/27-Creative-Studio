@@ -28,7 +28,8 @@ export async function generateMetadata({
     cs.client.toLowerCase() === cs.title.toLowerCase()
       ? cs.client
       : `${cs.client} — ${cs.title}`;
-  const title = `${displayTitle} Case Study | 27 Creative Studio`;
+  const title = `${displayTitle} Case Study`;
+  const fullTitle = `${title} | 27 Creative Studio`;
   const description =
     cs.result ||
     cs.goal ||
@@ -41,7 +42,7 @@ export async function generateMetadata({
       canonical: `/work/${cs.slug}`,
     },
     openGraph: {
-      title,
+      title: fullTitle,
       description,
       url: `${siteUrl}/work/${cs.slug}`,
       siteName: "27 Creative Studio",
@@ -272,7 +273,7 @@ export default async function CaseStudyDetailPage({
         <section className="grid grid-cols-1 md:grid-cols-3 gap-6 border-t border-[#2A2A30] pt-8">
           {cs.goal && (
             <div className="p-5 rounded-xl border border-[#2A2A30] bg-[#121217]">
-              <h2 className="font-mono text-xs uppercase text-[#C6FF3D] font-bold mb-2">
+              <h2 className="font-display text-lg uppercase tracking-wide text-[#C6FF3D] font-bold mb-2">
                 01 / Goal
               </h2>
               <p className="text-sm text-[#D0CDC6] leading-relaxed">{cs.goal}</p>
@@ -280,7 +281,7 @@ export default async function CaseStudyDetailPage({
           )}
           {cs.shot && (
             <div className="p-5 rounded-xl border border-[#2A2A30] bg-[#121217]">
-              <h2 className="font-mono text-xs uppercase text-[#C6FF3D] font-bold mb-2">
+              <h2 className="font-display text-lg uppercase tracking-wide text-[#C6FF3D] font-bold mb-2">
                 02 / What We Did
               </h2>
               <p className="text-sm text-[#D0CDC6] leading-relaxed">{cs.shot}</p>
@@ -288,7 +289,7 @@ export default async function CaseStudyDetailPage({
           )}
           {cs.result && (
             <div className="p-5 rounded-xl border border-[#2A2A30] bg-[#121217]">
-              <h2 className="font-mono text-xs uppercase text-[#C6FF3D] font-bold mb-2">
+              <h2 className="font-display text-lg uppercase tracking-wide text-[#C6FF3D] font-bold mb-2">
                 03 / Result
               </h2>
               <p className="text-sm text-[#D0CDC6] leading-relaxed">

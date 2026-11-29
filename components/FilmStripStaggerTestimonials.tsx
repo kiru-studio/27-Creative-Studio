@@ -149,21 +149,16 @@ export function FilmStripStaggerTestimonials({
 
                         <div className="filmstrip-exposure">
                           <header className="filmstrip-stamp">
-                            {columnIndex === 0 && copyIndex === 0 ? (
-                              <MediaSlot
-                                label={`${siteContent.brand.name} ${siteContent.brand.descriptor}`}
-                                posterSrc={siteContent.brand.logoMark}
-                                className="filmstrip-logo"
-                                hideLabel
-                              />
-                            ) : (
-                              <span
-                                className="filmstrip-logo inline-flex items-center justify-center font-mono text-[11px] font-black text-[#C6FF3D]"
-                                aria-hidden="true"
-                              >
-                                27
-                              </span>
-                            )}
+                            <svg
+                              viewBox="0 0 120 110"
+                              aria-hidden="true"
+                              className="filmstrip-logo shrink-0"
+                            >
+                              <polygon points="10,18 62,10 62,25 10,33" fill="#C6FF3D" />
+                              <polygon points="68,9 112,2 112,17 68,24" fill="#C6FF3D" />
+                              <path d="M10,45 L60,37 L60,55 L28,82 L62,77 L62,95 L8,103 L8,85 L40,58 L10,62 Z" fill="#F4F1EA" />
+                              <polygon points="68,35 112,28 112,46 84,105 65,108 92,48 68,52" fill="#F4F1EA" />
+                            </svg>
                             <span>{item.frameId}</span>
                             <span>{item.iso}</span>
                           </header>

@@ -26,7 +26,7 @@ export const SERVICE_LANDING_PAGES: ServiceLandingPageData[] = [
   {
     slug: "instagram-reels-thoothukudi",
     title: "Instagram Reels Agency in Thoothukudi",
-    metaTitle: "Instagram Reels Agency in Thoothukudi (Tuticorin) | 27 Creative Studio",
+    metaTitle: "Instagram Reels Agency in Thoothukudi (Tuticorin)",
     metaDescription:
       "27 Creative Studio scripts, shoots in 4K, edits & manages high-retention 9:16 Instagram reels in Thoothukudi & Tuticorin. 6,300+ followers driven for local brands.",
     eyebrow: "// SHORT-FORM VIDEO PRODUCTION · THOOTHUKUDI",
@@ -56,7 +56,7 @@ export const SERVICE_LANDING_PAGES: ServiceLandingPageData[] = [
       {
         question: "How fast do you deliver edited Instagram reels in Thoothukudi?",
         answer:
-          "Standard first cuts of vertical 9:16 reels are delivered within 3 to 5 business days after the on-location shoot day, complete with sound design, color grading, and two revision rounds.",
+          "Standard first cuts of vertical 9:16 reels are delivered within 3 to 5 business days after the on-location shoot day, complete with sound design, color grading, and 1 included review round.",
       },
       {
         question: "Do you handle full Instagram page posting and captions as well?",
@@ -68,7 +68,7 @@ export const SERVICE_LANDING_PAGES: ServiceLandingPageData[] = [
   {
     slug: "commercial-video-production-tamil-nadu",
     title: "Commercial Video Production in Tamil Nadu",
-    metaTitle: "Commercial Video Production & Brand Films in Tamil Nadu | 27 Creative Studio",
+    metaTitle: "Commercial Video Production & Brand Films in Tamil Nadu",
     metaDescription:
       "4K commercial ad films, showroom walkthroughs, hospitality showcases & documentary brand stories crafted by 27 Creative Studio across Thoothukudi & Tamil Nadu.",
     eyebrow: "// 16:9 BRAND FILMS & AD PRODUCTION · TAMIL NADU",
@@ -110,7 +110,7 @@ export const SERVICE_LANDING_PAGES: ServiceLandingPageData[] = [
   {
     slug: "google-business-profile-thoothukudi",
     title: "Google Business Profile & Local SEO in Thoothukudi",
-    metaTitle: "Google Business Profile & Local SEO Setup in Thoothukudi | 27 Creative Studio",
+    metaTitle: "Google Business Profile & Local SEO Setup in Thoothukudi",
     metaDescription:
       "Rank higher on Google Maps in Thoothukudi & Tuticorin. 27 Creative Studio pairs verified Google Business Profile optimization with short-form video proof and review momentum.",
     eyebrow: "// LOCAL MAPS VISIBILITY & GBP SETUP · THOOTHUKUDI",
@@ -152,7 +152,7 @@ export const SERVICE_LANDING_PAGES: ServiceLandingPageData[] = [
   {
     slug: "video-production-tirunelveli",
     title: "Video Production & Instagram Growth in Tirunelveli",
-    metaTitle: "Video Production & Reels Studio Serving Tirunelveli | 27 Creative Studio",
+    metaTitle: "Video Production & Reels Studio Serving Tirunelveli",
     metaDescription:
       "Need 4K Instagram reels or commercial ad films in Tirunelveli? 27 Creative Studio travels from nearby Thoothukudi for scheduled shoot days, strategy & post-production.",
     eyebrow: "// REGIONAL PRODUCTION CREW · TIRUNELVELI & SOUTHERN TAMIL NADU",

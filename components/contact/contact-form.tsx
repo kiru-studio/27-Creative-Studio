@@ -7,28 +7,39 @@ import {
   type ContactFormValues,
 } from "@/data/contact";
 import { siteConfig } from "@/data/siteConfig";
-import { getSiteEntranceTime } from "@/lib/site-entrance";
+import { siteContent } from "@/lib/site-content";
+import { getSiteEntranceTime, recordSiteEntrance } from "@/lib/site-entrance";
 import { FieldWithBrackets } from "./field-with-brackets";
 import { ChipGroup } from "./chip-group";
 import { SendBriefButton } from "./send-brief-button";
 import { WhatsAppButton } from "./whatsapp-button";
 
 interface ContactFormProps {
+  idPrefix?: string;
   onFormValuesChange?: (values: Partial<ContactFormValues>) => void;
   onSubmitSuccess: (frozenTimecode?: string) => void;
+  getCurrentTimecode?: () => string;
   currentTimecode?: string;
   reducedMotion?: boolean;
 }
 
 export function ContactForm({
+  idPrefix = "",
   onFormValuesChange,
   onSubmitSuccess,
+  getCurrentTimecode,
   currentTimecode,
   reducedMotion = false,
 }: ContactFormProps) {
-  const formRenderTimeRef = useRef(Date.now());
+  const fieldId = (base: string) => `${idPrefix}${base}`;
+  const formRenderTimeRef = useRef<number>(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const entrance = recordSiteEntrance();
+    formRenderTimeRef.current = Math.max(entrance, Date.now());
+  }, []);
 
   // Form State
   const [name, setName] = useState("");
@@ -42,7 +53,46 @@ export function ContactForm({
     name: string;
   } | null>(null);
 
-  // Listen for package selection from PackagesSection
+  const applyPackageById = React.useCallback((pkgId: string, overrideDetail?: { id?: string; tierNumber?: string; name?: string; needs?: string[]; story?: string }) => {
+    const cmsPackages = siteContent.packages || [];
+    const matchedPkg = cmsPackages.find(
+      (p) =>
+        p.id === pkgId ||
+        (pkgId.includes("01") && p.id === "instagram-handling") ||
+        (pkgId.includes("02") && p.id === "reels-sprint") ||
+        (pkgId.includes("03") && p.id === "local-growth")
+    );
+
+    const resolvedId = overrideDetail?.id || matchedPkg?.id || pkgId;
+    const resolvedTier = overrideDetail?.tierNumber || matchedPkg?.tierNumber || "PACKAGE";
+    const resolvedName = overrideDetail?.name || matchedPkg?.name || pkgId;
+
+    setSelectedPackage({
+      id: resolvedId,
+      tierNumber: resolvedTier,
+      name: resolvedName,
+    });
+
+    if (overrideDetail?.needs && overrideDetail.needs.length > 0) {
+      setNeeds(overrideDetail.needs);
+    } else if (resolvedId.includes("instagram") || resolvedTier.includes("01")) {
+      setNeeds(["instagram", "reels", "google"]);
+    } else if (resolvedId.includes("reels") || resolvedTier.includes("02")) {
+      setNeeds(["reels", "strategy"]);
+    } else if (resolvedId.includes("local") || resolvedId.includes("dominance") || resolvedTier.includes("03")) {
+      setNeeds(["instagram", "reels", "events", "google", "strategy"]);
+    }
+
+    if (overrideDetail?.story) {
+      setStory(overrideDetail.story);
+    } else if (matchedPkg) {
+      setStory(
+        `I'm interested in ${resolvedTier}: ${resolvedName}. ${matchedPkg.tagline || matchedPkg.description || ""}`.trim(),
+      );
+    }
+  }, []);
+
+  // Listen for package selection from PackagesSection or URL query/hash
   useEffect(() => {
     const handleSelectPackageEvent = (e: Event) => {
       const customEvent = e as CustomEvent<{
@@ -54,56 +104,33 @@ export function ContactForm({
       }>;
       const detail = customEvent.detail;
       if (detail) {
-        setSelectedPackage({
-          id: detail.id,
-          tierNumber: detail.tierNumber,
-          name: detail.name,
-        });
-
-        if (detail.needs && detail.needs.length > 0) {
-          setNeeds(detail.needs);
-        }
-
-        if (detail.story) {
-          setStory(detail.story);
-        }
-
+        applyPackageById(detail.id, detail);
         setTimeout(() => {
-          const nameInput = document.getElementById("name") as HTMLInputElement | null;
-          if (nameInput) {
-            nameInput.focus();
-          }
+          const nameInput = document.getElementById(`${idPrefix}name`) as HTMLInputElement | null;
+          if (nameInput) nameInput.focus();
         }, 400);
       }
     };
 
     window.addEventListener("select-package", handleSelectPackageEvent);
 
-    // Initial check from URL hash if user navigated with #contact?package=...
     try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const searchPkg = searchParams.get("package");
       const hash = window.location.hash;
-      if (hash.includes("package=")) {
-        const pkgId = hash.split("package=")[1]?.split("&")[0];
-        if (pkgId === "instagram-handling" || pkgId?.includes("01")) {
-          setSelectedPackage({ id: "instagram-handling", tierNumber: "WAY / 01", name: "Instagram Page Handling" });
-          setNeeds(["instagram", "reels", "google"]);
-          setStory("I'm interested in WAY / 01: Instagram Page Handling. We want full-service Instagram page handling and local follower growth.");
-        } else if (pkgId === "reels-sprint" || pkgId?.includes("02")) {
-          setSelectedPackage({ id: "reels-sprint", tierNumber: "WAY / 02", name: "Reels & Video Sprint" });
-          setNeeds(["reels", "strategy"]);
-          setStory("I'm interested in WAY / 02: Reels & Video Sprint. We need high-impact video reels and campaign production.");
-        } else if (pkgId === "local-growth" || pkgId?.includes("03")) {
-          setSelectedPackage({ id: "local-growth", tierNumber: "WAY / 03", name: "Full Local Dominance" });
-          setNeeds(["instagram", "reels", "events", "google", "strategy"]);
-          setStory("I'm interested in WAY / 03: Full Local Dominance. We want end-to-end local dominance across Instagram, multi-accounts, and Google Maps.");
-        }
+      const hashPkg = hash.includes("package=")
+        ? decodeURIComponent(hash.split("package=")[1]?.split("&")[0] || "")
+        : null;
+      const pkgId = searchPkg || hashPkg;
+      if (pkgId) {
+        applyPackageById(pkgId);
       }
     } catch {}
 
     return () => {
       window.removeEventListener("select-package", handleSelectPackageEvent);
     };
-  }, []);
+  }, [applyPackageById, idPrefix]);
 
   // Validation Errors
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -183,9 +210,8 @@ export function ContactForm({
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
-      // Focus first invalid field
       const firstFieldId = Object.keys(newErrors)[0];
-      const el = document.getElementById(firstFieldId);
+      const el = document.getElementById(fieldId(firstFieldId));
       if (el) el.focus();
       return;
     }
@@ -193,7 +219,8 @@ export function ContactForm({
     setIsSubmitting(true);
 
     try {
-      const entranceTime = getSiteEntranceTime() ?? formRenderTimeRef.current;
+      const entranceTime = getSiteEntranceTime() ?? recordSiteEntrance();
+      const renderTime = Math.max(entranceTime, formRenderTimeRef.current || Date.now());
       const timeOnSiteMs = Math.max(0, Date.now() - entranceTime);
 
       const payload = {
@@ -202,7 +229,7 @@ export function ContactForm({
         needs,
         story,
         website,
-        formRenderTime: formRenderTimeRef.current,
+        formRenderTime: renderTime,
         siteEntranceTime: entranceTime,
         timeOnSiteMs,
       };
@@ -246,7 +273,7 @@ export function ContactForm({
       }
 
       // Success!
-      onSubmitSuccess(currentTimecode);
+      onSubmitSuccess(getCurrentTimecode?.() || currentTimecode);
     } catch (err) {
       console.error("[FORM_SUBMIT_ERROR]", err);
       setServerError("Network error. Please try again or message us on WhatsApp.");
@@ -380,7 +407,7 @@ export function ContactForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {/* DIR. Name */}
         <FieldWithBrackets
-          id="name"
+          id={fieldId("name")}
           label="Name"
           slateTag="DIR."
           error={errors.name}
@@ -388,7 +415,7 @@ export function ContactForm({
         >
           {({ onFocus, onBlur, hasError }) => (
             <input
-              id="name"
+              id={fieldId("name")}
               name="name"
               type="text"
               autoComplete="name"
@@ -401,7 +428,7 @@ export function ContactForm({
                 handleBlur("name");
               }}
               aria-invalid={hasError}
-              aria-describedby={hasError ? "name-error" : undefined}
+              aria-describedby={hasError ? `${fieldId("name")}-error` : undefined}
               className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg border bg-[#141419] text-base text-[#F4F1EA] outline-none transition-colors font-sans placeholder:text-[#A9A7A0]/40 ${
                 hasError
                   ? "border-[#FF5A3D]"
@@ -413,7 +440,7 @@ export function ContactForm({
 
         {/* CAM. Phone / Contact */}
         <FieldWithBrackets
-          id="phone"
+          id={fieldId("phone")}
           label="Phone or Email"
           slateTag="CAM."
           error={errors.phone}
@@ -421,7 +448,7 @@ export function ContactForm({
         >
           {({ onFocus, onBlur, hasError }) => (
             <input
-              id="phone"
+              id={fieldId("phone")}
               name="phone"
               type="text"
               inputMode="text"
@@ -444,7 +471,7 @@ export function ContactForm({
                 handleBlur("phone");
               }}
               aria-invalid={hasError}
-              aria-describedby={hasError ? "phone-error" : undefined}
+              aria-describedby={hasError ? `${fieldId("phone")}-error` : undefined}
               className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-lg border bg-[#141419] text-base text-[#F4F1EA] outline-none transition-colors font-sans placeholder:text-[#A9A7A0]/40 ${
                 hasError
                   ? "border-[#FF5A3D]"
@@ -474,7 +501,7 @@ export function ContactForm({
 
       {/* Story Textarea with 600 character limit */}
       <FieldWithBrackets
-        id="story"
+        id={fieldId("story")}
         label="Tell us the story"
         slateTag="BRIEF"
         error={errors.story}
@@ -484,7 +511,7 @@ export function ContactForm({
       >
         {({ onFocus, onBlur, hasError }) => (
           <textarea
-            id="story"
+            id={fieldId("story")}
             name="story"
             rows={4}
             maxLength={600}
@@ -497,7 +524,7 @@ export function ContactForm({
               handleBlur("story");
             }}
             aria-invalid={hasError}
-            aria-describedby={hasError ? "story-error" : undefined}
+            aria-describedby={hasError ? `${fieldId("story")}-error` : undefined}
             className={`w-full px-3.5 py-3 rounded-lg border bg-[#141419] text-base text-[#F4F1EA] outline-none transition-colors font-sans placeholder:text-[#A9A7A0]/40 resize-none leading-relaxed ${
               hasError
                 ? "border-[#FF5A3D]"

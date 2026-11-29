@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { X, ExternalLink, HardDrive, Cloud, FolderPlus, CheckCircle2 } from "lucide-react";
+import React, { useEffect } from "react";
+import { X, ExternalLink, HardDrive, Cloud, CheckCircle2 } from "lucide-react";
 
 interface MediaGuideModalProps {
   isOpen: boolean;
@@ -9,23 +9,42 @@ interface MediaGuideModalProps {
 }
 
 export function MediaGuideModal({ isOpen, onClose }: MediaGuideModalProps) {
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="media-guide-title"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"
+    >
       <div className="relative w-full max-w-2xl bg-[#111116] border border-[#2A2A30] rounded-lg shadow-2xl overflow-hidden text-[#F4F1EA]">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#2A2A30] bg-[#16161D]">
           <div className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-full bg-[#C6FF3D] animate-pulse" />
-            <h2 className="font-mono text-sm uppercase tracking-wider text-[#F4F1EA] font-semibold">
+            <h2
+              id="media-guide-title"
+              className="font-mono text-sm uppercase tracking-wider text-[#F4F1EA] font-semibold"
+            >
               Studio Media &amp; Storage Specs
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded hover:bg-[#2A2A30] text-[#A9A7A0] hover:text-[#F4F1EA] transition-colors"
+            aria-label="Close studio media specs"
+            title="Close studio media specs"
+            className="p-1.5 rounded hover:bg-[#2A2A30] text-[#A9A7A0] hover:text-[#F4F1EA] transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -40,12 +59,12 @@ export function MediaGuideModal({ isOpen, onClose }: MediaGuideModalProps) {
               <span>Method 1: Google Drive (100% Free · Unlimited Personal Accounts)</span>
             </div>
             <p className="text-[#A9A7A0] mb-3">
-              You can paste any standard Google Drive share link directly into any video or image field. The Admin will automatically convert it into a streamable direct link.
+              You can paste any standard Google Drive share link directly into any video or image field. The Admin will automatically convert it into a streamable direct link. Note: convert iPhone `.mov` uploads to `.mp4` (H.264/AAC) for reliable playback on Chrome/Android.
             </p>
             <div className="bg-[#0B0B0F] p-3 rounded border border-[#232326] space-y-2">
               <p className="text-[#FFF] font-semibold">Step-by-step instructions:</p>
               <ol className="list-decimal list-inside space-y-1 text-[#A9A7A0]">
-                <li>Upload your `.mp4` video or image to your Google Drive.</li>
+                <li>Upload your H.264 `.mp4` video or image to Google Drive.</li>
                 <li>Right click the file → Click <strong>Share</strong>.</li>
                 <li>Under General access, change from <em>Restricted</em> to <strong>&ldquo;Anyone with the link&rdquo;</strong>.</li>
                 <li>Click <strong>Copy link</strong> and paste it directly into this Admin!</li>
@@ -68,7 +87,7 @@ export function MediaGuideModal({ isOpen, onClose }: MediaGuideModalProps) {
               </span>
             </div>
             <p className="text-[#A9A7A0] mb-3">
-              Cloudinary offers a free forever plan with <strong>25 GB bandwidth/storage monthly</strong> with zero credit card needed. Unlike Google Drive, it provides true byte-range video streaming (scrubbing &amp; instant iPhone playback).
+              Cloudinary offers a free tier with <strong>25 GB bandwidth/storage monthly</strong>. Unlike Google Drive, it provides true byte-range video streaming for scrubbing and iPhone playback.
             </p>
             <div className="bg-[#0B0B0F] p-3 rounded border border-[#232326] space-y-2">
               <div className="flex items-center justify-between">
@@ -85,11 +104,11 @@ export function MediaGuideModal({ isOpen, onClose }: MediaGuideModalProps) {
               <ul className="space-y-1.5 text-[#A9A7A0]">
                 <li className="flex items-start gap-2">
                   <CheckCircle2 size={14} className="text-[#C6FF3D] shrink-0 mt-0.5" />
-                  <span>Smooth video scrub on mobile &amp; low-end PCs (no 403 quota errors).</span>
+                  <span>Smooth video scrub on mobile &amp; desktop (no Drive quota warnings).</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 size={14} className="text-[#C6FF3D] shrink-0 mt-0.5" />
-                  <span><strong>Instant Video Poster:</strong> Replace <code>.mp4</code> with <code>.jpg</code> at the end of the URL to automatically extract a poster frame.</span>
+                  <span><strong>Instant Video Poster:</strong> Click <strong>AUTO POSTER</strong> to extract a poster frame URL from any Cloudinary `.mp4` link.</span>
                 </li>
               </ul>
             </div>
@@ -101,7 +120,7 @@ export function MediaGuideModal({ isOpen, onClose }: MediaGuideModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded bg-[#C6FF3D] !text-[#0B0B0F] font-black font-mono text-xs hover:bg-[#b0f025] transition-colors shadow-sm"
+            className="px-4 py-1.5 rounded bg-[#C6FF3D] !text-[#0B0B0F] font-black font-mono text-xs hover:bg-[#b0f025] transition-colors shadow-sm cursor-pointer"
             style={{ color: "#0B0B0F" }}
           >
             GOT IT // CLOSE

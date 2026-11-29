@@ -2,9 +2,6 @@
 const nextConfig = {
   devIndicators: false,
   poweredByHeader: false,
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     formats: ['image/avif', 'image/webp'],
     remotePatterns: [

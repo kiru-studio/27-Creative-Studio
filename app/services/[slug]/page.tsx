@@ -34,7 +34,7 @@ export async function generateMetadata({
       canonical: `/services/${service.slug}`,
     },
     openGraph: {
-      title: service.metaTitle,
+      title: `${service.metaTitle} | 27 Creative Studio`,
       description: service.metaDescription,
       url: `${siteUrl}/services/${service.slug}`,
       siteName: "27 Creative Studio",
@@ -52,7 +52,7 @@ export async function generateMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: service.metaTitle,
+      title: `${service.metaTitle} | 27 Creative Studio`,
       description: service.metaDescription,
       images: ["/images/og-preview.png"],
     },
@@ -238,7 +238,7 @@ export default async function ServiceDetailPage({
                     </ul>
                   </div>
                   <Link
-                    href={`/#contact?package=${pkg.id || "reels-sprint"}`}
+                    href={`/?package=${pkg.id || "reels-sprint"}#contact`}
                     className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#C6FF3D] text-[#0B0B0F] font-mono text-xs font-bold uppercase tracking-wider"
                   >
                     <span>Book {pkg.name}</span>

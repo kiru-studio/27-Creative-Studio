@@ -168,7 +168,7 @@ export function PackagesSection({
       }
 
       try {
-        window.history.replaceState(null, "", `#contact?package=${encodeURIComponent(pkg.id)}`);
+        window.history.replaceState(null, "", `?package=${encodeURIComponent(pkg.id)}#contact`);
       } catch {}
     }
   };

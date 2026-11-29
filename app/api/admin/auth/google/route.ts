@@ -38,7 +38,7 @@ export async function GET(request: Request) {
   targetUrl.searchParams.set("prompt", "select_account");
 
   const response = NextResponse.redirect(targetUrl.toString());
-  const state = generateOAuthState(response, returnTo);
+  const state = generateOAuthState(response, returnTo, request);
   targetUrl.searchParams.set("state", state);
 
   // Re-target with state attached

@@ -386,6 +386,23 @@ function FooterSection() {
   );
 }
 
+function HomeTimecodeDisplay() {
+  const [timecode, setTimecode] = useState("00:00:00:00");
+
+  useEffect(() => {
+    const start = Date.now();
+    const id = window.setInterval(() => {
+      const frames = Math.floor((Date.now() - start) / 40);
+      setTimecode(
+        `00:00:${String(Math.floor(frames / 25) % 60).padStart(2, "0")}:${String(frames % 25).padStart(2, "0")}`,
+      );
+    }, 40);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return <>{timecode}</>;
+}
+
 export function HomePageClient() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeNavIndex, setActiveNavIndex] = useState<number | null>(null);
@@ -399,9 +416,7 @@ export function HomePageClient() {
     expandedWidth: number;
     ticks: { element: HTMLElement; center: number; baseWidth: number }[];
   } | null>(null);
-  const [timecode, setTimecode] = useState("00:00:00:00");
   const [preloading, setPreloading] = useState(false);
-  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const viewerOpenerRef = useRef<HTMLElement | null>(null);
@@ -454,26 +469,35 @@ export function HomePageClient() {
 
       lastScrollY.current = currentScrollY;
 
-      // Track active section for sidebar ruler / scroll spy
-      const sectionIds = ["work", "films", "process", "cases", "about", "faq", "contact"];
-      
-      // If near or at the bottom of the page, activate the last section (Contact)
+      // Track active section (including #quotes and #packages mapped cleanly to nearest nav index)
+      const spyTargets = [
+        { id: "work", navIdx: 0 },
+        { id: "films", navIdx: 1 },
+        { id: "process", navIdx: 2 },
+        { id: "cases", navIdx: 3 },
+        { id: "about", navIdx: 4 },
+        { id: "quotes", navIdx: 4 },
+        { id: "packages", navIdx: 4 },
+        { id: "faq", navIdx: 5 },
+        { id: "contact", navIdx: 6 },
+      ];
+
       const isAtBottom =
         window.innerHeight + currentScrollY >=
         document.documentElement.scrollHeight - 80;
       if (isAtBottom) {
-        setScrolledNavIndex(sectionIds.length - 1);
+        setScrolledNavIndex(6);
         return;
       }
 
       const scrollPosition = currentScrollY + window.innerHeight * 0.35;
       let matchedIndex = 0;
-      for (let i = sectionIds.length - 1; i >= 0; i--) {
-        const el = document.getElementById(sectionIds[i]);
+      for (let i = spyTargets.length - 1; i >= 0; i--) {
+        const el = document.getElementById(spyTargets[i].id);
         if (el) {
           const top = el.getBoundingClientRect().top + currentScrollY;
           if (top <= scrollPosition) {
-            matchedIndex = i;
+            matchedIndex = spyTargets[i].navIdx;
             break;
           }
         }
@@ -515,16 +539,6 @@ export function HomePageClient() {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [menuOpen]);
-  useEffect(() => {
-    const start = Date.now();
-    const id = window.setInterval(() => {
-      const frames = Math.floor((Date.now() - start) / 40);
-      setTimecode(
-        `00:00:${String(Math.floor(frames / 25) % 60).padStart(2, "0")}:${String(frames % 25).padStart(2, "0")}`,
-      );
-    }, 40);
-    return () => window.clearInterval(id);
-  }, []);
 
   const updateNavWave = (pointerY: number) => {
     const nav = navRef.current;
@@ -665,7 +679,7 @@ export function HomePageClient() {
       </a>
       {/* Desktop Screen Dimmer when Sidebar is hovered */}
       <div
-        className="sidebar-dim-overlay hidden sm:block"
+        className="sidebar-dim-overlay hidden md:block"
         data-active={isNavHovered}
         aria-hidden="true"
       />
@@ -769,9 +783,9 @@ export function HomePageClient() {
         </button>
       </header>
 
-      {/* Mobile Auto-Hide Unified Header Bar */}
+      {/* Mobile & Tablet Auto-Hide Unified Header Bar (< 768px) */}
       <header
-        className={`sm:hidden fixed top-0 left-0 right-0 z-[1000] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+        className={`md:hidden fixed top-0 left-0 right-0 z-[1000] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           headerVisible || menuOpen ? "translate-y-0" : "-translate-y-full"
         } ${
           isScrolled || menuOpen
@@ -784,12 +798,12 @@ export function HomePageClient() {
             <BrandLockup href="#top" onClick={() => menuOpen && setMenuOpen(false)} />
           </div>
 
-          {/* Center: Live Timecode Timer (Only shown on viewports with sufficient width to avoid colliding with brand mark) */}
+          {/* Center: Live Timecode Timer */}
           <div
             className="absolute left-1/2 -translate-x-1/2 hidden min-[540px]:flex items-center justify-center font-mono text-xs text-[var(--muted,#A9A7A0)] tracking-widest tabular-nums select-none pointer-events-none"
             aria-live="off"
           >
-            {timecode}
+            <HomeTimecodeDisplay />
           </div>
 
           <button
@@ -875,7 +889,9 @@ export function HomePageClient() {
           <div className="mobile-drawer-footer">
             <div className="flex flex-col">
               <span className="mobile-drawer-loc-label">LOCATION // 24FPS</span>
-              <span className="mobile-drawer-loc-val">THOOTHUKUDI, TN • {timecode}</span>
+              <span className="mobile-drawer-loc-val">
+                THOOTHUKUDI, TN • <HomeTimecodeDisplay />
+              </span>
             </div>
             <a
               href="#contact"
@@ -904,14 +920,6 @@ export function HomePageClient() {
       <ContactSection />
       <FooterSection />
       <StickyMobileCta />
-      {lightboxOpen && (
-        <ReelViewer
-          items={siteContent.reels}
-          initialIndex={0}
-          onClose={() => setLightboxOpen(false)}
-          returnFocusTo={viewerOpenerRef.current}
-        />
-      )}
       {viewerIndex !== null && siteContent.reels[viewerIndex] && (
         <ReelViewer
           items={siteContent.reels}

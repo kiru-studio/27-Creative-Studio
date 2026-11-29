@@ -15,7 +15,7 @@ export const metadata: Metadata = {
 
 export default function ThankYouPage() {
   return (
-    <main className="min-h-screen min-h-[100svh] flex flex-col justify-between bg-[#0B0B0F] text-[#F4F1EA] select-none p-6 sm:p-10 lg:p-14 relative overflow-hidden">
+    <main className="min-h-screen min-h-[100svh] flex flex-col justify-between bg-[#0B0B0F] text-[#F4F1EA] p-6 sm:p-10 lg:p-14 relative overflow-hidden">
       {/* Film grain overlay */}
       <div className="faq-grain-overlay pointer-events-none" aria-hidden="true" />
 

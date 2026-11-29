@@ -5,7 +5,9 @@ import {
   isAllowedGoogleEmail,
   setAdminSession,
   getBaseUrl,
+  getAllowedAdminEmails,
 } from "@/lib/admin-auth";
+import { ROLE_PERMISSIONS } from "@/lib/crm-types";
 import { getTeamMembers } from "@/lib/studio-db";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +47,6 @@ export async function GET(request: Request) {
   const redirectUri = `${baseUrl}/api/admin/auth/google/callback`;
 
   try {
-    // 1. Exchange authorization code for Google access token
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -73,7 +74,6 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${baseUrl}${returnTo}?error=missing_access_token`);
     }
 
-    // 2. Fetch authenticated Google profile
     const userResponse = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
       headers: { Authorization: `Bearer ${tokens.access_token}` },
     });
@@ -98,8 +98,15 @@ export async function GET(request: Request) {
       return NextResponse.redirect(`${baseUrl}${returnTo}?error=no_email_provided`);
     }
 
-    // 3. Verify email against allowed admin whitelist
-    if (!isAllowedGoogleEmail(profile.email)) {
+    if (profile.email_verified !== true) {
+      return NextResponse.redirect(`${baseUrl}${returnTo}?error=unverified_email`);
+    }
+
+    const members = await getTeamMembers();
+    const activeMembers = members.filter((m) => m.status !== "inactive");
+    const emailLower = profile.email.trim().toLowerCase();
+
+    if (!isAllowedGoogleEmail(emailLower, activeMembers.map((m) => m.email))) {
       console.warn(`Unauthorized Google login attempt: ${profile.email}`);
       return NextResponse.redirect(
         `${baseUrl}${returnTo}?error=unauthorized_email&email=${encodeURIComponent(
@@ -108,13 +115,30 @@ export async function GET(request: Request) {
       );
     }
 
-    // 4. Authorized! Look up member profile and set session cookie
-    const members = await getTeamMembers();
-    const matched = members.find((m) => m.email.toLowerCase() === profile.email!.toLowerCase());
-    const memberId = matched ? matched.id : "team-1";
+    const matched = activeMembers.find(
+      (m) => m.email.toLowerCase() === emailLower
+    );
 
-    const successRedirect = NextResponse.redirect(`${baseUrl}${returnTo}`);
-    setAdminSession(successRedirect, profile.email, memberId);
+    const isExplicitAdmin = getAllowedAdminEmails().includes(emailLower);
+    if (!matched && !isExplicitAdmin) {
+      return NextResponse.redirect(
+        `${baseUrl}${returnTo}?error=unauthorized_email&email=${encodeURIComponent(
+          profile.email
+        )}`
+      );
+    }
+
+    const memberId = matched ? matched.id : "admin-oauth";
+    const resolvedRole = matched ? matched.role : "principal";
+
+    // Prevent non-CMS roles (crew, editor, client) from landing on /admin CMS
+    let destination = returnTo;
+    if (destination.startsWith("/admin") && !ROLE_PERMISSIONS[resolvedRole].canPublishCMS) {
+      destination = "/team";
+    }
+
+    const successRedirect = NextResponse.redirect(`${baseUrl}${destination}`);
+    setAdminSession(successRedirect, emailLower, memberId, request);
     return successRedirect;
   } catch (err) {
     const errorMsg = err instanceof Error ? err.message : String(err);

@@ -192,7 +192,7 @@ export default function ServicesPage() {
                 </div>
 
                 <Link
-                  href={`/#contact?package=${pkg.id || "reels-sprint"}`}
+                  href={`/?package=${pkg.id || "reels-sprint"}#contact`}
                   className="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#C6FF3D] text-[#0B0B0F] font-mono text-xs font-bold uppercase tracking-wider hover:brightness-110 transition-all"
                 >
                   <span>Book Consultation</span>

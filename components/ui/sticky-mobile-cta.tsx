@@ -6,7 +6,7 @@ import { siteConfig } from "@/data/siteConfig";
 
 export function StickyMobileCta() {
   const [isVisible, setIsVisible] = useState(false);
-  const [cookieConsentResolved, setCookieConsentResolved] = useState(true);
+  const [cookieConsentResolved, setCookieConsentResolved] = useState(false);
 
   useEffect(() => {
     try {

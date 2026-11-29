@@ -1,53 +1,57 @@
 import { NextResponse } from "next/server";
 import {
   adminAuthConfigured,
-  isAdminRequest,
+  clearAdminSession,
+  directPasscodeConfigured,
   googleAuthConfigured,
-  getAdminUser,
-  getAdminMemberId,
+  resolveSessionMember,
 } from "@/lib/admin-auth";
+import { ROLE_PERMISSIONS } from "@/lib/crm-types";
 import { getTeamMembers } from "@/lib/studio-db";
-import type { TeamMember } from "@/lib/crm-types";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const authenticated = isAdminRequest(request);
-  const userEmail = authenticated ? getAdminUser(request) : null;
-  const memberId = authenticated ? getAdminMemberId(request) : null;
+  const configured = adminAuthConfigured();
+  const googleConfigured = googleAuthConfigured();
+  const directLoginEnabled = directPasscodeConfigured();
 
-  const members = await getTeamMembers();
-  let currentMember: TeamMember | null = null;
+  const currentMember = await resolveSessionMember(request);
 
-  if (authenticated) {
-    if (memberId) {
-      currentMember = members.find((m) => m.id === memberId) || null;
-    }
-    if (!currentMember && userEmail) {
-      currentMember =
-        members.find(
-          (m) => m.email.toLowerCase() === userEmail.toLowerCase()
-        ) || null;
-    }
-    // Default fallback to Principal
-    if (!currentMember) {
-      currentMember =
-        members.find((m) => m.role === "principal") || members[0] || null;
-    }
+  if (!currentMember) {
+    const res = NextResponse.json({
+      authenticated: false,
+      configured,
+      googleConfigured,
+      directLoginEnabled,
+      user: null,
+      member: null,
+      permissions: null,
+      roster: [],
+    });
+    clearAdminSession(res, request);
+    return res;
   }
 
+  const permissions = ROLE_PERMISSIONS[currentMember.role];
+  const roster = permissions.canManageTeam
+    ? (await getTeamMembers()).map((m) => ({
+        id: m.id,
+        name: m.name,
+        role: m.role,
+        title: m.title,
+        email: m.email,
+      }))
+    : [];
+
   return NextResponse.json({
-    authenticated,
-    configured: adminAuthConfigured(),
-    googleConfigured: googleAuthConfigured(),
-    user: userEmail,
+    authenticated: true,
+    configured,
+    googleConfigured,
+    directLoginEnabled,
+    user: currentMember.email,
     member: currentMember,
-    roster: members.map((m) => ({
-      id: m.id,
-      name: m.name,
-      role: m.role,
-      title: m.title,
-      email: m.email,
-    })),
+    permissions,
+    roster,
   });
 }

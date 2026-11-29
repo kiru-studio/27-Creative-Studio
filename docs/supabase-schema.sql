@@ -94,6 +94,7 @@ create table if not exists public.shoots (
   google_maps_link text,
   assigned_crew text[] default array[]::text[],
   gear_checklist text[] default array['Sony FX3 Cinema Body', 'Sony 24-70mm f/2.8 GM', 'Wireless Mic Kit', 'Godox Lighting Kit', 'SanDisk 128GB V90 Cards']::text[],
+  packed_gear text[] default array[]::text[],
   deliverable_reels int default 4,
   deliverable_films int default 1,
   status public.shoot_status not null default 'scheduled',
@@ -108,25 +109,25 @@ alter table public.clients enable row level security;
 alter table public.inquiries enable row level security;
 alter table public.shoots enable row level security;
 
--- Policies for Profiles
+-- Policies for Profiles (service-role or authenticated user read)
 create policy "Allow read for authenticated users" on public.profiles
-  for select using (auth.role() = 'authenticated');
+  for select using (auth.role() = 'service_role' or auth.role() = 'authenticated');
 
-create policy "Allow admin write" on public.profiles
-  for all using (auth.role() = 'authenticated');
+create policy "Allow service role write on profiles" on public.profiles
+  for all using (auth.role() = 'service_role');
 
--- Policies for Clients, Inquiries & Shoots (Read/Write for team)
+-- Policies for Clients, Inquiries & Shoots (Strict server-side service role access; public brief insert only)
 create policy "Public can insert inquiries" on public.inquiries
   for insert with check (true);
 
-create policy "Authenticated users can manage inquiries" on public.inquiries
-  for all using (auth.role() = 'authenticated' or auth.role() = 'anon');
+create policy "Service role manages inquiries" on public.inquiries
+  for all using (auth.role() = 'service_role');
 
-create policy "Authenticated users can manage clients" on public.clients
-  for all using (auth.role() = 'authenticated' or auth.role() = 'anon');
+create policy "Service role manages clients" on public.clients
+  for all using (auth.role() = 'service_role');
 
-create policy "Authenticated users can manage shoots" on public.shoots
-  for all using (auth.role() = 'authenticated' or auth.role() = 'anon');
+create policy "Service role manages shoots" on public.shoots
+  for all using (auth.role() = 'service_role');
 
 -- 8. SEED DATA (Active Studio Clients & Initial Pipeline)
 insert into public.clients (

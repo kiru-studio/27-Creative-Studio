@@ -1,18 +1,35 @@
 import { NextResponse } from "next/server";
-import { isAdminRequest } from "@/lib/admin-auth";
+import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  isSameOriginRequest,
+  requireAdminPermission,
+} from "@/lib/admin-auth";
 
 export const dynamic = "force-dynamic";
 
+const MAX_LOCAL_UPLOAD_BYTES = 25 * 1024 * 1024; // 25 MB
+const ALLOWED_MIME_TO_EXT: Record<string, string[]> = {
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+  "image/webp": [".webp"],
+  "image/avif": [".avif"],
+  "video/mp4": [".mp4"],
+  "video/webm": [".webm"],
+  "video/quicktime": [".mov"],
+};
+
 export async function POST(request: Request) {
-  if (!isAdminRequest(request)) {
-    return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json({ error: "Request rejected." }, { status: 403 });
   }
+
+  const auth = await requireAdminPermission(request, "canPublishCMS");
+  if (!auth.ok) return auth.response;
 
   const contentType = request.headers.get("content-type") || "";
 
-  // 1. Direct file upload via FormData (Works in local dev, self-hosted, or without Vercel Blob)
   if (contentType.includes("multipart/form-data")) {
     try {
       const formData = await request.formData();
@@ -21,9 +38,34 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "No file provided in form data." }, { status: 400 });
       }
 
+      if (file.size <= 0 || file.size > MAX_LOCAL_UPLOAD_BYTES) {
+        return NextResponse.json(
+          { error: "File must be between 1 byte and 25 MB for local upload." },
+          { status: 400 },
+        );
+      }
+
+      const rawBase = path.basename(file.name || "asset");
+      const ext = path.extname(rawBase).toLowerCase();
+      const mime = (file.type || "").toLowerCase().trim();
+      const validExts = ALLOWED_MIME_TO_EXT[mime];
+
+      if (!validExts || !validExts.includes(ext)) {
+        return NextResponse.json(
+          {
+            error:
+              "Unsupported file type. Only JPG, PNG, WebP, AVIF images and MP4, WebM, MOV videos are permitted.",
+          },
+          { status: 400 },
+        );
+      }
+
       const buffer = Buffer.from(await file.arrayBuffer());
-      const cleanName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-      const safeName = `${Date.now()}-${cleanName}`;
+      const cleanStem = rawBase
+        .slice(0, rawBase.length - ext.length)
+        .replace(/[^a-zA-Z0-9_-]/g, "_")
+        .slice(0, 64) || "media";
+      const safeName = `${Date.now()}-${randomBytes(4).toString("hex")}-${cleanStem}${ext}`;
       const uploadsDir = path.join(process.cwd(), "public", "uploads");
 
       if (!fs.existsSync(uploadsDir)) {
@@ -34,7 +76,7 @@ export async function POST(request: Request) {
       fs.writeFileSync(filePath, buffer);
 
       const publicUrl = `/uploads/${safeName}`;
-      return NextResponse.json({ url: publicUrl, filename: file.name });
+      return NextResponse.json({ url: publicUrl, filename: safeName });
     } catch (err) {
       return NextResponse.json(
         { error: err instanceof Error ? err.message : "Failed to save file." },
@@ -43,7 +85,6 @@ export async function POST(request: Request) {
     }
   }
 
-  // 2. Vercel Blob fallback if token is configured
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
   if (blobToken && !blobToken.includes("replace")) {
     try {
@@ -53,15 +94,7 @@ export async function POST(request: Request) {
         body,
         request,
         onBeforeGenerateToken: async () => ({
-          allowedContentTypes: [
-            "image/avif",
-            "image/jpeg",
-            "image/png",
-            "image/webp",
-            "video/mp4",
-            "video/quicktime",
-            "video/webm",
-          ],
+          allowedContentTypes: Object.keys(ALLOWED_MIME_TO_EXT),
           maximumSizeInBytes: 150 * 1024 * 1024,
           addRandomSuffix: true,
           tokenPayload: "27-studio-admin",

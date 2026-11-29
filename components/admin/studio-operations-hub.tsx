@@ -109,12 +109,14 @@ const PIPELINE_STAGES: { id: InquiryStatus; label: string; accent: string }[] = 
 ];
 
 export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMember | null }) {
-  // Real authenticated role locked from session
   const realRole: TeamRole = currentMember?.role || "principal";
   const [activeRole, setActiveRole] = useState<TeamRole>(realRole);
   const [auditMember, setAuditMember] = useState<TeamMember | null>(null);
 
-  const [activeSubTab, setActiveSubTab] = useState<"pipeline" | "clients" | "shoots" | "rbac">("pipeline");
+  const [activeSubTab, setActiveSubTab] = useState<"pipeline" | "clients" | "shoots" | "rbac">(
+    realRole === "crew" ? "shoots" : "pipeline",
+  );
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
 
   // Data states
   const [loading, setLoading] = useState(true);
@@ -191,14 +193,71 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
     title: "Cinematographer",
   });
 
+  // Recompute executive telemetry whenever leads, shoots, or clients mutate
+  const recomputeAnalytics = React.useCallback(
+    (nextInq: InquiryRecord[], nextShoots: ShootRecord[], nextClients: ClientRecord[]) => {
+      const totalInquiries = nextInq.length;
+      const newLeads = nextInq.filter((i) => i.status === "new").length;
+      const bookedStatuses: InquiryStatus[] = ["shoot_booked", "in_production", "in_edit", "delivered"];
+      const shootsBooked = nextInq.filter((i) => bookedStatuses.includes(i.status)).length;
+      const conversionRate = totalInquiries > 0 ? Math.round((shootsBooked / totalInquiries) * 100) : 0;
+      const pipelineValue = nextInq
+        .filter((i) => i.status !== "lost" && i.status !== "delivered")
+        .reduce((sum, i) => sum + (Number(i.deal_value) || 0), 0);
+      const wonFromInq = nextInq
+        .filter((i) => i.status === "delivered")
+        .reduce((sum, i) => sum + (Number(i.deal_value) || 0), 0);
+      const clientRev = nextClients.reduce((sum, c) => sum + (Number(c.total_revenue) || 0), 0);
+      const activeShootsCount = nextShoots.filter((s) => s.status !== "delivered").length;
+      setAnalytics({
+        totalInquiries,
+        newLeads,
+        shootsBooked,
+        conversionRate,
+        pipelineValue,
+        wonRevenue: wonFromInq + clientRev,
+        activeShootsCount,
+      });
+    },
+    [],
+  );
+
   // Sync role when currentMember updates
   useEffect(() => {
     if (currentMember) {
       setActiveRole(currentMember.role);
       if (currentMember.role === "crew") setActiveSubTab("shoots");
-      if (currentMember.role === "editor") setActiveSubTab("pipeline");
+      else if (currentMember.role === "editor") setActiveSubTab("pipeline");
     }
   }, [currentMember]);
+
+  // Keyboard shortcuts: Escape closes modals; Cmd/Ctrl+K focuses search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+      if (e.key === "Escape") {
+        if (selectedInquiry) setSelectedInquiry(null);
+        else if (showAddLeadModal) setShowAddLeadModal(false);
+        else if (showAddShootModal) setShowAddShootModal(false);
+        else if (showAddClientModal) setShowAddClientModal(false);
+        else if (showAddMemberModal) setShowAddMemberModal(false);
+        else if (showSchemaModal) setShowSchemaModal(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    selectedInquiry,
+    showAddLeadModal,
+    showAddShootModal,
+    showAddClientModal,
+    showAddMemberModal,
+    showSchemaModal,
+  ]);
 
   // Dynamic Permissions based on active role
   const permissions = ROLE_PERMISSIONS[activeRole];
@@ -241,9 +300,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
         body: JSON.stringify({ type: "inquiry", status: newStatus }),
       });
       if (res.ok) {
-        setInquiries((prev) =>
-          prev.map((i) => (i.id === id ? { ...i, status: newStatus } : i))
-        );
+        const next = inquiries.map((i) => (i.id === id ? { ...i, status: newStatus } : i));
+        setInquiries(next);
+        if (analytics) recomputeAnalytics(next, shoots, clients);
         flashMessage(`✓ Lead moved to: ${newStatus.replace("_", " ").toUpperCase()}`);
       }
     } catch (err) {
@@ -274,7 +333,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
     try {
       const res = await fetch(`/api/admin/crm/${id}`, { method: "DELETE" });
       if (res.ok) {
-        setInquiries((prev) => prev.filter((i) => i.id !== id));
+        const next = inquiries.filter((i) => i.id !== id);
+        setInquiries(next);
+        if (analytics) recomputeAnalytics(next, shoots, clients);
         flashMessage("Lead removed from pipeline.");
       }
     } catch (err) {
@@ -294,7 +355,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
       });
       const json = await res.json();
       if (json.success) {
-        setInquiries((prev) => [json.item, ...prev]);
+        const next = [json.item, ...inquiries];
+        setInquiries(next);
+        if (analytics) recomputeAnalytics(next, shoots, clients);
         setShowAddLeadModal(false);
         setNewLead({
           client_name: "",
@@ -326,7 +389,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
       });
       const json = await res.json();
       if (json.success) {
-        setShoots((prev) => [...prev, json.item]);
+        const next = [...shoots, json.item];
+        setShoots(next);
+        if (analytics) recomputeAnalytics(inquiries, next, clients);
         setShowAddShootModal(false);
         flashMessage("✓ Production shoot scheduled.");
       }
@@ -343,9 +408,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
         body: JSON.stringify({ type: "shoot", status: newStatus }),
       });
       if (res.ok) {
-        setShoots((prev) =>
-          prev.map((s) => (s.id === id ? { ...s, status: newStatus } : s))
-        );
+        const next = shoots.map((s) => (s.id === id ? { ...s, status: newStatus } : s));
+        setShoots(next);
+        if (analytics) recomputeAnalytics(inquiries, next, clients);
         flashMessage(`✓ Shoot status updated to ${newStatus.toUpperCase()}`);
       }
     } catch (err) {
@@ -412,7 +477,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
       });
       const json = await res.json();
       if (json.success) {
-        setClients((prev) => [json.item, ...prev]);
+        const next = [json.item, ...clients];
+        setClients(next);
+        if (analytics) recomputeAnalytics(inquiries, shoots, next);
         setShowAddClientModal(false);
         setNewClient({
           brand_name: "",
@@ -481,6 +548,10 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
   };
 
   const handleDeleteMember = async (id: string) => {
+    if (id === currentMember?.id) {
+      flashMessage("Cannot delete your own active account.");
+      return;
+    }
     if (!confirm("Are you sure you want to remove this team member?")) return;
     try {
       const res = await fetch(`/api/admin/crm/${id}?type=team_member`, { method: "DELETE" });
@@ -493,7 +564,37 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
     }
   };
 
-  // Filtered lists
+  // Filtered lists (audit-aware and tenant-safe)
+  const effectiveMember = auditMember || currentMember;
+  const effectiveEmail = effectiveMember?.email?.trim().toLowerCase() || "";
+  const effectiveBrand = (effectiveMember?.name || "")
+    .replace(/\s*\(client portal\)\s*/i, "")
+    .trim()
+    .toLowerCase();
+
+  const editorInquiriesCount = useMemo(
+    () =>
+      inquiries.filter(
+        (inq) =>
+          inq.status === "in_production" ||
+          inq.status === "in_edit" ||
+          inq.status === "delivered",
+      ).length,
+    [inquiries],
+  );
+
+  const filteredTeamMembers = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return teamMembers;
+    return teamMembers.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.email.toLowerCase().includes(q) ||
+        m.role.toLowerCase().includes(q) ||
+        m.title.toLowerCase().includes(q),
+    );
+  }, [teamMembers, searchQuery]);
+
   const filteredInquiries = useMemo(() => {
     return inquiries.filter((inq) => {
       const q = searchQuery.toLowerCase();
@@ -504,17 +605,26 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
         inq.deliverables.some((d) => d.toLowerCase().includes(q));
 
       if (activeRole === "editor") {
-        return matchSearch && (inq.status === "in_production" || inq.status === "in_edit" || inq.status === "delivered");
+        return (
+          matchSearch &&
+          (inq.status === "in_production" ||
+            inq.status === "in_edit" ||
+            inq.status === "delivered")
+        );
       }
 
       if (activeRole === "client") {
-        const brandMatch = currentMember?.name.toLowerCase() || "thamira";
-        return matchSearch && (inq.client_name.toLowerCase().includes(brandMatch) || inq.business_name?.toLowerCase().includes(brandMatch));
+        if (!effectiveBrand) return false;
+        return (
+          matchSearch &&
+          (inq.client_name.toLowerCase().includes(effectiveBrand) ||
+            (inq.business_name && inq.business_name.toLowerCase().includes(effectiveBrand)))
+        );
       }
 
       return matchSearch;
     });
-  }, [inquiries, searchQuery, activeRole, currentMember]);
+  }, [inquiries, searchQuery, activeRole, effectiveBrand]);
 
   const filteredClients = useMemo(() => {
     return clients.filter((c) => {
@@ -525,12 +635,13 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
         (c.instagram_handle && c.instagram_handle.toLowerCase().includes(q));
 
       if (activeRole === "client") {
-        const brandMatch = currentMember?.name.toLowerCase() || "thamira";
-        return match && c.brand_name.toLowerCase().includes(brandMatch);
+        if (effectiveEmail && c.email?.trim().toLowerCase() === effectiveEmail) return match;
+        if (!effectiveBrand) return false;
+        return match && (c.brand_name.toLowerCase().includes(effectiveBrand) || effectiveBrand.includes(c.brand_name.toLowerCase()));
       }
       return match;
     });
-  }, [clients, searchQuery, activeRole, currentMember]);
+  }, [clients, searchQuery, activeRole, effectiveBrand, effectiveEmail]);
 
   const filteredShoots = useMemo(() => {
     return shoots.filter((s) => {
@@ -540,12 +651,12 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
         s.location_address.toLowerCase().includes(q);
 
       if (activeRole === "client") {
-        const brandMatch = currentMember?.name.toLowerCase() || "thamira";
-        return match && s.client_name.toLowerCase().includes(brandMatch);
+        if (!effectiveBrand) return false;
+        return match && (s.client_name.toLowerCase().includes(effectiveBrand) || effectiveBrand.includes(s.client_name.toLowerCase()));
       }
       return match;
     });
-  }, [shoots, searchQuery, activeRole, currentMember]);
+  }, [shoots, searchQuery, activeRole, effectiveBrand]);
 
   if (loading) {
     return (
@@ -554,18 +665,43 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
           <RefreshCw size={16} className="animate-spin" />
           <span className="tracking-widest">SYNCHRONIZING WITH STUDIO DATABASE…</span>
         </div>
-        <p className="text-[11px] text-[#666]">Connecting to live Supabase Cloud node</p>
+        <p className="text-[11px] text-[#666]">Loading studio operational workspace</p>
       </div>
     );
   }
 
   // ========================================================
-  // SPECIAL CLIENT PORTAL VIEW
+  // SPECIAL CLIENT PORTAL VIEW (Strict Tenant Isolation)
   // ========================================================
   if (activeRole === "client") {
-    const brandQuery = currentMember?.name.toLowerCase() || "thamira";
-    const clientRecord = clients.find((c) => c.brand_name.toLowerCase().includes(brandQuery)) || clients[0];
-    const clientShoot = shoots.find((s) => s.client_name.toLowerCase().includes(brandQuery)) || shoots[0];
+    const clientRecord = clients.find(
+      (c) =>
+        (effectiveEmail && c.email?.trim().toLowerCase() === effectiveEmail) ||
+        (effectiveBrand &&
+          (c.brand_name.toLowerCase().includes(effectiveBrand) ||
+            effectiveBrand.includes(c.brand_name.toLowerCase()))),
+    );
+    const clientShoot = shoots.find((s) => {
+      if (clientRecord && s.client_id === clientRecord.id) return true;
+      if (clientRecord && s.client_name.toLowerCase() === clientRecord.brand_name.toLowerCase()) return true;
+      return (
+        effectiveBrand &&
+        (s.client_name.toLowerCase().includes(effectiveBrand) ||
+          effectiveBrand.includes(s.client_name.toLowerCase()))
+      );
+    });
+
+    const shootStatusLabels: Record<ShootStatus, string> = {
+      scheduled: "SHOOT SCHEDULED",
+      shooting: "IN PRODUCTION & FILMING",
+      in_edit: "IN POST-PRODUCTION",
+      review: "READY FOR REVIEW",
+      delivered: "MASTER DELIVERED",
+    };
+
+    const deliverablesSummary = clientShoot
+      ? `${clientShoot.deliverable_reels} Vertical Reels${clientShoot.deliverable_films > 0 ? ` + ${clientShoot.deliverable_films} Brand Film` : ""}`
+      : "No deliverables scheduled yet";
 
     return (
       <div className="space-y-6">
@@ -580,6 +716,8 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
               onClick={() => {
                 setAuditMember(null);
                 setActiveRole(realRole);
+                setActiveSubTab("rbac");
+                setSelectedInquiry(null);
               }}
               className="px-2.5 py-1 rounded bg-[#FBBF24] text-[#0B0B0F] font-bold uppercase text-[10px] cursor-pointer"
             >
@@ -596,10 +734,10 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                 <span>27 CREATIVE STUDIO // CLIENT PRODUCTION PORTAL</span>
               </span>
               <h1 className="font-display font-black text-2xl sm:text-3xl text-[#F4F1EA] mt-1">
-                {clientRecord ? clientRecord.brand_name : "Your Brand Project"}
+                {clientRecord ? clientRecord.brand_name : (auditMember?.name || currentMember?.name || "Your Brand Project")}
               </h1>
               <p className="font-mono text-xs text-[#A9A7A0] mt-1">
-                Primary Contact: {clientRecord ? clientRecord.primary_contact : "Partner"} • Location: Thoothukudi
+                Primary Contact: {clientRecord ? clientRecord.primary_contact : "Client Partner"} • Location: {clientShoot?.location_address || "Thoothukudi"}
               </p>
             </div>
             <a
@@ -620,17 +758,21 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
             <span className="font-mono text-xs text-[#A9A7A0] uppercase">CURRENT STATUS</span>
             <div className="mt-2 flex items-center gap-2">
               <span className="w-3 h-3 rounded-full bg-[#FB923C] animate-pulse" />
-              <span className="font-display font-bold text-xl text-[#F4F1EA]">IN PRODUCTION &amp; FILMING</span>
+              <span className="font-display font-bold text-xl text-[#F4F1EA]">
+                {clientShoot ? shootStatusLabels[clientShoot.status] : "AWAITING BRIEF"}
+              </span>
             </div>
             <p className="font-mono text-xs text-[#A9A7A0] mt-2">
-              Our cinema team is actively on location filming commercial assets with Sony FX3 cinema cameras.
+              {clientShoot
+                ? "Production schedule and crew call sheet synced from studio operations."
+                : "No active on-location shoot is currently booked for this brand account."}
             </p>
           </div>
 
           <div className="p-5 rounded-xl border border-[#232326] bg-[#121217]">
-            <span className="font-mono text-xs text-[#A9A7A0] uppercase">DELIVERABLES LOCKED</span>
+            <span className="font-mono text-xs text-[#A9A7A0] uppercase">DELIVERABLES SCOPE</span>
             <div className="mt-2 font-display font-bold text-xl text-[#C6FF3D]">
-              4 4K Vertical Reels + 1 Brand Film
+              {deliverablesSummary}
             </div>
             <p className="font-mono text-xs text-[#A9A7A0] mt-2">
               Color graded, sound designed, and optimized for 9:16 Instagram algorithm distribution.
@@ -638,17 +780,21 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
           </div>
 
           <div className="p-5 rounded-xl border border-[#232326] bg-[#121217]">
-            <span className="font-mono text-xs text-[#A9A7A0] uppercase">LIVE FOLLOWER TRACKER</span>
+            <span className="font-mono text-xs text-[#A9A7A0] uppercase">FOLLOWER TRACKER</span>
             <div className="mt-2 flex items-baseline gap-2">
               <span className="font-display font-black text-2xl text-[#38BDF8]">
-                {clientRecord ? clientRecord.live_followers.toLocaleString() : "10,100"}
+                {clientRecord ? (Number(clientRecord.live_followers) || 0).toLocaleString() : "—"}
               </span>
-              <span className="font-mono text-xs text-[#4ADE80]">
-                (+{clientRecord ? clientRecord.growth_multiplier : "6.1"}x growth)
-              </span>
+              {clientRecord && (
+                <span className="font-mono text-xs text-[#4ADE80]">
+                  (+{clientRecord.growth_multiplier}x growth)
+                </span>
+              )}
             </div>
             <p className="font-mono text-xs text-[#A9A7A0] mt-2">
-              Live tracking Instagram page velocity &amp; viral reels performance.
+              {clientRecord
+                ? `Tracked across ${clientRecord.total_posts} published content drops.`
+                : "Follower telemetry will appear once social tracking is linked."}
             </p>
           </div>
         </div>
@@ -701,6 +847,8 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
             onClick={() => {
               setAuditMember(null);
               setActiveRole(realRole);
+              setActiveSubTab("rbac");
+              setSelectedInquiry(null);
             }}
             className="px-2.5 py-1 rounded bg-[#FBBF24] text-[#0B0B0F] font-bold uppercase text-[10px] hover:bg-[#e0ab16] cursor-pointer"
           >
@@ -795,7 +943,7 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
       {/* ======================================================== */}
       {/* 2. UNIFIED LINEAR-GRADE TELEMETRY RIBBON                 */}
       {/* ======================================================== */}
-      {analytics && (
+      {analytics && permissions.canViewAnalytics && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {/* Metric 1: Pipeline Value */}
           <div className="p-4 rounded-xl border border-[#232326] bg-[#121217] hover:border-[#2F2F38] transition-colors flex flex-col justify-between">
@@ -805,7 +953,7 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
             <div className="my-1.5">
               {permissions.canViewFinancials ? (
                 <span className="font-display font-black text-2xl text-[#FBBF24]">
-                  ₹{analytics.pipelineValue.toLocaleString("en-IN")}
+                  ₹{(Number(analytics.pipelineValue) || 0).toLocaleString("en-IN")}
                 </span>
               ) : (
                 <span className="font-mono text-xs text-white/40 tracking-widest font-bold">
@@ -826,7 +974,7 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
             <div className="my-1.5">
               {permissions.canViewFinancials ? (
                 <span className="font-display font-black text-2xl text-[#4ADE80]">
-                  ₹{analytics.wonRevenue.toLocaleString("en-IN")}
+                  ₹{(Number(analytics.wonRevenue) || 0).toLocaleString("en-IN")}
                 </span>
               ) : (
                 <span className="font-mono text-xs text-white/40 tracking-widest font-bold">
@@ -893,29 +1041,31 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
         </div>
       )}
 
-            {/* ======================================================== */}
+      {/* ======================================================== */}
       {/* 3. WORKSPACE NAVIGATION & COMMAND TOOLBAR               */}
       {/* ======================================================== */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-1">
         {/* Workspace Segmented Tabs */}
         <div className="flex items-center p-1 rounded-xl bg-[#0E0E14] border border-[#232326] overflow-x-auto shrink-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-          <button
-            type="button"
-            onClick={() => setActiveSubTab("pipeline")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold tracking-wide transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-              activeSubTab === "pipeline"
-                ? "bg-[#181820] text-[#F4F1EA] border border-[#2F2F38] shadow-sm"
-                : "text-[#A9A7A0] hover:text-[#F4F1EA] hover:bg-[#121217]"
-            }`}
-          >
-            <Film size={14} className={activeSubTab === "pipeline" ? "text-[#C6FF3D]" : "text-[#A9A7A0]"} />
-            <span>{activeRole === "editor" ? "Post Queue" : "Production"}</span>
-            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-              activeSubTab === "pipeline" ? "bg-[#C6FF3D]/20 text-[#C6FF3D]" : "bg-white/[0.06] text-[#8E8D9A]"
-            }`}>
-              {inquiries.length}
-            </span>
-          </button>
+          {(permissions.canManageLeads || activeRole === "editor") && (
+            <button
+              type="button"
+              onClick={() => setActiveSubTab("pipeline")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-mono font-semibold tracking-wide transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap ${
+                activeSubTab === "pipeline"
+                  ? "bg-[#181820] text-[#F4F1EA] border border-[#2F2F38] shadow-sm"
+                  : "text-[#A9A7A0] hover:text-[#F4F1EA] hover:bg-[#121217]"
+              }`}
+            >
+              <Film size={14} className={activeSubTab === "pipeline" ? "text-[#C6FF3D]" : "text-[#A9A7A0]"} />
+              <span>{activeRole === "editor" ? "Post Queue" : "Production"}</span>
+              <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                activeSubTab === "pipeline" ? "bg-[#C6FF3D]/20 text-[#C6FF3D]" : "bg-white/[0.06] text-[#8E8D9A]"
+              }`}>
+                {activeRole === "editor" ? editorInquiriesCount : inquiries.length}
+              </span>
+            </button>
+          )}
 
           {permissions.canViewAllClients && (
             <button
@@ -981,13 +1131,18 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
           <div className="relative">
             <Search size={14} className="absolute left-3 top-2.5 text-[#8E8D9A]" />
             <input
+              ref={searchInputRef}
               type="text"
-              placeholder="Search leads, brands, dates…"
+              placeholder={
+                activeSubTab === "rbac"
+                  ? "Search team members, roles…"
+                  : "Search leads, brands, dates…"
+              }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-9 bg-[#16161D] border border-[#2A2A30] focus:border-[#C6FF3D] focus:ring-1 focus:ring-[#C6FF3D] rounded-lg pl-9 pr-8 text-xs font-mono text-[#F4F1EA] placeholder-[#666] outline-none transition-colors w-44 sm:w-56 lg:w-64"
+              className="h-9 bg-[#16161D] border border-[#2A2A30] focus:border-[#C6FF3D] focus:ring-1 focus:ring-[#C6FF3D] rounded-lg pl-9 pr-12 text-xs font-mono text-[#F4F1EA] placeholder-[#666] outline-none transition-colors w-44 sm:w-56 lg:w-64"
             />
-            <span className="absolute right-2.5 top-2.5 font-mono text-[9px] text-[#666] px-1 py-0.5 rounded bg-[#121217] border border-[#2A2A30] hidden sm:inline">
+            <span className="absolute right-2.5 top-2 font-mono text-[9px] text-[#666] px-1 py-0.5 rounded bg-[#121217] border border-[#2A2A30] hidden sm:inline pointer-events-none">
               ⌘K
             </span>
           </div>
@@ -1336,7 +1491,7 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                   </div>
                   {permissions.canViewFinancials && (
                     <span className="font-mono text-xs text-[#4ADE80] font-black bg-[#4ADE80]/10 px-2.5 py-1 rounded-md border border-[#4ADE80]/30 shadow-sm">
-                      ₹{client.total_revenue.toLocaleString("en-IN")}
+                      ₹{(Number(client.total_revenue) || 0).toLocaleString("en-IN")}
                     </span>
                   )}
                 </div>
@@ -1347,14 +1502,14 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                     <span className="text-[10px] text-[#A9A7A0] block uppercase font-bold">INSTAGRAM AUDIENCE</span>
                     <div className="flex items-baseline gap-1 mt-1">
                       <span className="font-display font-black text-2xl text-[#38BDF8]">
-                        {client.live_followers.toLocaleString()}
+                        {(Number(client.live_followers) || 0).toLocaleString()}
                       </span>
                       <span className="text-[10px] text-[#4ADE80] font-bold">
                         +{client.growth_multiplier}x
                       </span>
                     </div>
                     <span className="text-[10px] text-[#666] block mt-0.5">
-                      Baseline: {client.follower_start.toLocaleString()}
+                      Baseline: {(Number(client.follower_start) || 0).toLocaleString()}
                     </span>
                   </div>
 
@@ -1431,16 +1586,16 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
             </div>
           </div>
 
-          {/* Tamil Nadu Coastal Shoot Telemetry */}
+          {/* Tamil Nadu Coastal Reference Daylight Window */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-xl bg-[#0E0E14] border border-[#232326] font-mono text-xs">
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg bg-[#F59E0B]/10 border border-[#F59E0B]/30 flex items-center justify-center text-[#F59E0B] shrink-0">
                 <Sunrise size={18} />
               </div>
               <div>
-                <span className="text-[10px] text-[#A9A7A0] block uppercase font-bold tracking-wider">FIRST LIGHT (SUNRISE)</span>
-                <span className="text-[#F4F1EA] font-bold text-sm">06:14 AM</span>
-                <span className="text-[10px] text-[#F59E0B] block">Soft coastal diffusion</span>
+                <span className="text-[10px] text-[#A9A7A0] block uppercase font-bold tracking-wider">TYPICAL FIRST LIGHT</span>
+                <span className="text-[#F4F1EA] font-bold text-sm">~06:15 AM</span>
+                <span className="text-[10px] text-[#F59E0B] block">Coastal reference window</span>
               </div>
             </div>
 
@@ -1449,9 +1604,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                 <Sunset size={18} />
               </div>
               <div>
-                <span className="text-[10px] text-[#A9A7A0] block uppercase font-bold tracking-wider">MAGIC HOUR (SUNSET)</span>
-                <span className="text-[#F4F1EA] font-bold text-sm">05:46 PM</span>
-                <span className="text-[10px] text-[#FB923C] block">Warm rim silhouette</span>
+                <span className="text-[10px] text-[#A9A7A0] block uppercase font-bold tracking-wider">TYPICAL GOLDEN HOUR</span>
+                <span className="text-[#F4F1EA] font-bold text-sm">~05:45 PM</span>
+                <span className="text-[10px] text-[#FB923C] block">Thoothukudi exterior plan</span>
               </div>
             </div>
 
@@ -1460,9 +1615,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                 <Crosshair size={18} />
               </div>
               <div>
-                <span className="text-[10px] text-[#A9A7A0] block uppercase font-bold tracking-wider">DRONE / AERIAL OPS</span>
-                <span className="text-[#4ADE80] font-bold text-sm">OPTIMAL ENVELOPE</span>
-                <span className="text-[10px] text-[#A9A7A0] block">12 kts Gulf sea breeze</span>
+                <span className="text-[10px] text-[#A9A7A0] block uppercase font-bold tracking-wider">AERIAL PRE-FLIGHT</span>
+                <span className="text-[#4ADE80] font-bold text-sm">CHECK WIND ON SITE</span>
+                <span className="text-[10px] text-[#A9A7A0] block">Coastal breeze advisory</span>
               </div>
             </div>
           </div>
@@ -1495,17 +1650,23 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <select
-                        value={shoot.status}
-                        onChange={(e) => handleUpdateShootStatus(shoot.id, e.target.value as ShootStatus)}
-                        className="h-8 bg-[#16161D] border border-[#2A2A30] rounded-lg px-3 font-mono text-xs text-[#C6FF3D] font-bold uppercase focus:outline-none focus:border-[#C6FF3D] cursor-pointer"
-                      >
-                        <option value="scheduled">Scheduled</option>
-                        <option value="shooting">Filming on Location</option>
-                        <option value="in_edit">In Post / Editing</option>
-                        <option value="review">Client Review</option>
-                        <option value="delivered">Delivered / Wrapped</option>
-                      </select>
+                      {permissions.canManageShoots ? (
+                        <select
+                          value={shoot.status}
+                          onChange={(e) => handleUpdateShootStatus(shoot.id, e.target.value as ShootStatus)}
+                          className="h-8 bg-[#16161D] border border-[#2A2A30] rounded-lg px-3 font-mono text-xs text-[#C6FF3D] font-bold uppercase focus:outline-none focus:border-[#C6FF3D] cursor-pointer"
+                        >
+                          <option value="scheduled">Scheduled</option>
+                          <option value="shooting">Filming on Location</option>
+                          <option value="in_edit">In Post / Editing</option>
+                          <option value="review">Client Review</option>
+                          <option value="delivered">Delivered / Wrapped</option>
+                        </select>
+                      ) : (
+                        <span className="h-8 inline-flex items-center bg-[#16161D] border border-[#2A2A30] rounded-lg px-3 font-mono text-xs text-[#C6FF3D] font-bold uppercase">
+                          {shoot.status.replace("_", " ")}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -1633,11 +1794,13 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
           <div className="space-y-3">
             <h4 className="font-mono text-xs text-[#C6FF3D] uppercase tracking-wider flex items-center gap-1.5 font-bold">
               <Users size={14} />
-              <span>ACTIVE STUDIO OPERATIVES &amp; ROLES ({teamMembers.length})</span>
+              <span>ACTIVE STUDIO OPERATIVES &amp; ROLES ({filteredTeamMembers.length})</span>
             </h4>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {teamMembers.map((member) => (
+              {filteredTeamMembers.map((member) => {
+                const isSelf = member.id === currentMember?.id;
+                return (
                 <div
                   key={member.id}
                   className="p-5 rounded-xl border border-[#232326] bg-[#121217] space-y-3.5 hover:border-[#2F2F38] transition-all shadow-sm"
@@ -1668,8 +1831,10 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                     <span className="font-mono text-[11px] text-[#A9A7A0] uppercase font-bold">ASSIGN ROLE:</span>
                     <select
                       value={member.role}
+                      disabled={isSelf}
+                      title={isSelf ? "Cannot alter your own active role" : "Assign role"}
                       onChange={(e) => handleUpdateMemberRole(member.id, e.target.value as TeamRole)}
-                      className="h-8 bg-[#16161D] border border-[#2A2A30] rounded-lg px-2.5 font-mono text-xs text-[#F4F1EA] uppercase focus:outline-none focus:border-[#C6FF3D]"
+                      className="h-8 bg-[#16161D] border border-[#2A2A30] rounded-lg px-2.5 font-mono text-xs text-[#F4F1EA] uppercase focus:outline-none focus:border-[#C6FF3D] disabled:opacity-50"
                     >
                       <option value="principal">Principal (Studio Head)</option>
                       <option value="producer">Producer (Operations)</option>
@@ -1680,9 +1845,10 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
 
                     <button
                       type="button"
+                      disabled={isSelf}
                       onClick={() => handleDeleteMember(member.id)}
-                      className="text-[#666] hover:text-[#FF5C5C] p-1.5 transition-colors cursor-pointer"
-                      title="Remove member"
+                      className="text-[#666] hover:text-[#FF5C5C] p-1.5 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                      title={isSelf ? "Cannot delete your own active session" : "Remove member"}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -1695,6 +1861,7 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                       onClick={() => {
                         setAuditMember(member);
                         setActiveRole(member.role);
+                        setSelectedInquiry(null);
                         if (member.role === "crew") setActiveSubTab("shoots");
                         if (member.role === "editor") setActiveSubTab("pipeline");
                         flashMessage(`Entered audit mode as ${member.name} (${member.role.toUpperCase()})`);
@@ -1706,7 +1873,8 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                     </button>
                   </div>
                 </div>
-              ))}
+              );
+              })}
             </div>
           </div>
 
@@ -2194,9 +2362,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
 
             <div className="font-mono text-xs text-[#A9A7A0] space-y-3">
               <p>
-                Connected to live Supabase project:
+                Database Connection:
                 <code className="text-[#38BDF8] bg-[#16161D] border border-[#2A2A30] px-1.5 py-0.5 rounded ml-1">
-                  https://hokddcrcgeexnyswnerv.supabase.co
+                  {process.env.NEXT_PUBLIC_SUPABASE_URL || (isCloudConfigured ? "Configured via environment" : "Local studio store fallback")}
                 </code>
               </p>
               <div className="p-3 bg-[#0E0E14] rounded-lg border border-[#232326] space-y-1">
@@ -2272,7 +2440,7 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                   </div>
                 </div>
 
-                {/* Submission Telemetry & Notes */}
+                {/* Submission Telemetry & Notes (redact financial terms for non-financial roles) */}
                 {(selectedInquiry.notes || extractTimeOnSiteFromNotes(selectedInquiry.notes)) && (
                   <div className="p-3.5 rounded-xl bg-[#0E0E14] border border-[#232326] font-mono text-xs space-y-1.5">
                     <div className="flex items-center justify-between">
@@ -2288,7 +2456,9 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                     </div>
                     {selectedInquiry.notes && (
                       <p className="text-[11px] text-[#A9A7A0] leading-relaxed">
-                        {selectedInquiry.notes}
+                        {!permissions.canViewFinancials && /₹|advance|balance|payment/i.test(selectedInquiry.notes)
+                          ? "[Financial note hidden for your studio role]"
+                          : selectedInquiry.notes}
                       </p>
                     )}
                   </div>
@@ -2364,7 +2534,8 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                   </div>
                 )}
 
-                {/* Pipeline Stage Controller */}
+                {/* Pipeline Stage Controller (Authorized Lead Managers Only) */}
+                {permissions.canManageLeads && (
                 <div className="p-3.5 rounded-xl bg-[#0E0E14] border border-[#232326] space-y-2.5 font-mono text-xs">
                   <span className="text-[#A9A7A0] uppercase font-bold block text-[11px]">
                     PRODUCTION STAGE CLEARANCE
@@ -2417,8 +2588,10 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                     </button>
                   </div>
                 </div>
+                )}
 
-                {/* Direct Communications Hub */}
+                {/* Direct Communications Hub (Authorized Lead Managers Only) */}
+                {permissions.canManageLeads && selectedInquiry.contact && (
                 <div className="p-3.5 rounded-xl bg-[#0E0E14] border border-[#232326] space-y-2">
                   <span className="font-mono text-[11px] text-[#A9A7A0] uppercase font-bold block">
                     DIRECT CLIENT COMMUNICATIONS
@@ -2444,6 +2617,7 @@ export function StudioOperationsHub({ currentMember }: { currentMember?: TeamMem
                     </a>
                   </div>
                 </div>
+                )}
               </div>
             </div>
 

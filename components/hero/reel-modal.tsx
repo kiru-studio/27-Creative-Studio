@@ -13,6 +13,7 @@ interface ReelModalProps {
   returnFocusTo?: HTMLElement | null;
   videoSrc?: string;
   posterSrc?: string;
+  posterLabel?: string;
 }
 
 export function ReelModal({
@@ -21,6 +22,7 @@ export function ReelModal({
   returnFocusTo,
   videoSrc = heroConfig.reelVideoSrc || heroConfig.videoSrc,
   posterSrc = heroConfig.reelPosterSrc || heroConfig.posterSrc,
+  posterLabel = heroConfig.reelLabel,
 }: ReelModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -178,7 +180,7 @@ export function ReelModal({
             {/* Bottom Bar Details */}
             <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between z-30 font-mono text-xs text-[var(--muted)] pointer-events-none">
               <span id="reel-modal-title" className="text-[var(--paper)] opacity-80">
-                {heroConfig.reelLabel}
+                {posterLabel}
               </span>
               <span className="hidden sm:inline-block opacity-60">
                 PRESS ESC TO CLOSE

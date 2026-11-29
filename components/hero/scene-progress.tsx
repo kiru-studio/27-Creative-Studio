@@ -9,6 +9,7 @@ interface SceneProgressProps {
   isMuted: boolean;
   onToggleMute: () => void;
   shouldReduceMotion?: boolean;
+  posterLabel?: string;
   className?: string;
 }
 
@@ -16,6 +17,7 @@ export function SceneProgress({
   isMuted,
   onToggleMute,
   shouldReduceMotion = false,
+  posterLabel = heroConfig.reelLabel,
   className = "",
 }: SceneProgressProps) {
   const [activeScene, setActiveScene] = useState<SceneMarker>(
@@ -106,7 +108,7 @@ export function SceneProgress({
 
         {/* Secondary Line: Lower Opacity (60%), visible on tablet and desktop */}
         <span className="hidden sm:inline-block text-[10px] sm:text-xs text-[var(--muted)] opacity-60 tracking-wider text-right">
-          {heroConfig.reelLabel}
+          {posterLabel}
         </span>
       </div>
     </div>

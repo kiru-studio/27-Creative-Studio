@@ -73,7 +73,7 @@ export function AboutSection() {
       <div id="team" className="sr-only" />
       <div className="about-grain-overlay" aria-hidden="true" />
 
-      <div className="about-copy relative z-10 max-w-[var(--container-max)] mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="about-copy relative z-10">
         <div className="section-intro mb-10 sm:mb-14">
           <div className="overflow-mask-inline">
             <motion.div

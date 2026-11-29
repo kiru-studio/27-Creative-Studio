@@ -12,25 +12,20 @@ import { CameraMenu } from "./camera-menu";
 import { VideoWindow } from "./video-window";
 import { ReelModal } from "./reel-modal";
 import { SceneProgress } from "./scene-progress";
-import { MagneticPrimaryButton, OutlinedWatchButton } from "./magnetic-button";
-import { ViewfinderCursor } from "./viewfinder-cursor";
+import { OutlinedWatchButton, MagneticPrimaryButton } from "./magnetic-button";
 import { BrandLockup } from "@/components/brand-lockup";
 
-interface HeroProps {
-  enableViewfinderCursor?: boolean;
-}
-
-export function Hero({ enableViewfinderCursor = false }: HeroProps) {
+export function Hero() {
   const heroRef = useRef<HTMLElement>(null);
   const reelTriggerRef = useRef<HTMLButtonElement>(null);
 
   const [isMuted, setIsMuted] = useState(true);
   const [isReelModalOpen, setIsReelModalOpen] = useState(false);
-  const [isOverCta, setIsOverCta] = useState(false);
 
   const shouldReduceMotion = useHydratedReducedMotion();
 
   const eyebrow = siteContent.hero?.eyebrow || heroConfig.eyebrow;
+  const posterLabel = siteContent.hero?.posterLabel || heroConfig.reelLabel;
   const titleLines = siteContent.hero?.title
     ? (siteContent.hero.title.includes(".")
         ? siteContent.hero.title.split(/(?<=\.)\s+/).filter(Boolean)
@@ -47,7 +42,7 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
         ref={heroRef}
         id="hero"
         aria-labelledby="hero-heading"
-        className="relative w-full min-h-screen min-h-[100svh] flex flex-col justify-between overflow-hidden bg-[var(--ink,#0B0B0F)] text-[var(--paper,#F3F3F5)] select-none pt-16 pb-16 sm:pt-6 sm:pb-6 lg:pt-8 lg:pb-8"
+        className="relative w-full min-h-screen min-h-[100svh] flex flex-col justify-between overflow-hidden bg-[var(--ink,#0B0B0F)] text-[var(--paper,#F3F3F5)] select-none pt-20 pb-16 md:pt-8 md:pb-6 lg:py-8"
       >
         {/* Atmosphere: 4% subtle film-grain overlay */}
         <div className="faq-grain-overlay pointer-events-none" aria-hidden="true" />
@@ -58,18 +53,10 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
           insetClassName="inset-4 sm:inset-6 lg:inset-8"
         />
 
-        {/* Optional Viewfinder Custom Cursor */}
-        <ViewfinderCursor
-          heroRef={heroRef}
-          isOverCta={isOverCta}
-          shouldReduceMotion={shouldReduceMotion}
-          enabled={enableViewfinderCursor}
-        />
-
         {/* ======================================================== */}
-        {/* TOP HUD: Unified Grid Container (Desktop / Tablet)        */}
+        {/* TOP HUD: Unified Grid Container (Desktop >= 768px)        */}
         {/* ======================================================== */}
-        <div className="hidden sm:flex relative z-30 w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-14 items-center justify-between gap-2 sm:gap-4">
+        <div className="hidden md:flex relative z-30 w-full max-w-[var(--content-width)] mx-auto px-[var(--page-gutter)] items-center justify-between gap-2 sm:gap-4">
           {/* Studio mark and recording indicator */}
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
             <BrandLockup href="#top" />
@@ -79,13 +66,13 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
             <RecIndicator shouldReduceMotion={shouldReduceMotion} />
           </div>
 
-          {/* Center: Live 24fps Timecode (Hidden on compact mobile to give breathing room for mobile menu) */}
-          <div className="hidden sm:flex items-center justify-center">
+          {/* Center: Live 24fps Timecode */}
+          <div className="hidden md:flex items-center justify-center">
             <LiveTimecode />
           </div>
 
-          {/* Right: Camera Readout Cluster & Camera Menu (Desktop/Tablet) */}
-          <div className="hidden sm:flex items-center justify-end shrink-0">
+          {/* Right: Camera Readout Cluster & Camera Menu */}
+          <div className="hidden md:flex items-center justify-end shrink-0">
             <CameraMenu />
           </div>
         </div>
@@ -93,7 +80,7 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
         {/* ======================================================== */}
         {/* MAIN HERO CONTENT & SLANTED VIDEO WINDOW                */}
         {/* ======================================================== */}
-        <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-14 my-auto py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+        <div className="relative z-20 w-full max-w-[var(--content-width)] mx-auto px-[var(--page-gutter)] my-auto py-6 sm:py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
           {/* Left Column: Eyebrow, Headline, Subline, CTAs (lg:col-span-7) */}
           <div className="lg:col-span-7 flex flex-col items-start z-10 w-full">
             {/* 3. FOCUS-PULL INTRO: Unified Semantic H1 with Brand + Geo + Display Headlines */}
@@ -156,8 +143,6 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
                 text={ctaText}
                 href={ctaHref}
                 shouldReduceMotion={shouldReduceMotion}
-                onMouseEnter={() => setIsOverCta(true)}
-                onMouseLeave={() => setIsOverCta(false)}
               />
 
               {/* Secondary: Outlined Reel Trigger Button */}
@@ -166,8 +151,6 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
                 text={secondaryCtaText}
                 onClick={() => setIsReelModalOpen(true)}
                 shouldReduceMotion={shouldReduceMotion}
-                onMouseEnter={() => setIsOverCta(true)}
-                onMouseLeave={() => setIsOverCta(false)}
               />
             </motion.div>
           </div>
@@ -188,11 +171,12 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
         {/* ======================================================== */}
         {/* BOTTOM HUD: Scene Marker & Page Scroll Progress          */}
         {/* ======================================================== */}
-        <div className="relative z-30 w-full max-w-7xl mx-auto px-4 sm:px-8 lg:px-14">
+        <div className="relative z-30 w-full max-w-[var(--content-width)] mx-auto px-[var(--page-gutter)]">
           <SceneProgress
             isMuted={isMuted}
             onToggleMute={() => setIsMuted((prev) => !prev)}
             shouldReduceMotion={shouldReduceMotion}
+            posterLabel={posterLabel}
           />
         </div>
       </section>
@@ -204,6 +188,7 @@ export function Hero({ enableViewfinderCursor = false }: HeroProps) {
         returnFocusTo={reelTriggerRef.current}
         videoSrc={siteContent.hero?.videoSrc || heroConfig.videoSrc}
         posterSrc={siteContent.hero?.posterSrc || heroConfig.posterSrc}
+        posterLabel={posterLabel}
       />
     </>
   );

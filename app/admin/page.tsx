@@ -52,8 +52,33 @@ const TABS: { id: TabId; label: string; icon: React.ComponentType<{ size?: numbe
   { id: "studio", label: "Studio & General", icon: Settings },
 ];
 
+function AdminClockTicker({ className = "text-[#C6FF3D] tracking-wider" }: { className?: string }) {
+  const [timecode, setTimecode] = useState("00:00:00:00");
+
+  useEffect(() => {
+    const start = Date.now();
+    const interval = setInterval(() => {
+      const elapsed = Date.now() - start;
+      const totalFrames = Math.floor((elapsed / 1000) * 24);
+      const frames = totalFrames % 24;
+      const totalSec = Math.floor(totalFrames / 24);
+      const sec = totalSec % 60;
+      const totalMin = Math.floor(totalSec / 60);
+      const min = totalMin % 60;
+      const hrs = Math.floor(totalMin / 60);
+      setTimecode(
+        `${String(hrs).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}:${String(frames).padStart(2, "0")}`,
+      );
+    }, 41);
+    return () => clearInterval(interval);
+  }, []);
+
+  return <span className={className}>{timecode}</span>;
+}
+
 export default function AdminPage() {
   const [content, setContent] = useState<SiteContent | null>(null);
+  const [authStatus, setAuthStatus] = useState<"checking" | "unauthenticated" | "forbidden" | "authenticated">("checking");
   const [activeTab, setActiveTab] = useState<TabId>("reels");
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
@@ -63,7 +88,6 @@ export default function AdminPage() {
   const [showGoogleHelp, setShowGoogleHelp] = useState(false);
   const [userEmail, setUserEmail] = useState<string | null>(null);
   const [googleConfigured, setGoogleConfigured] = useState(false);
-  const [timecode, setTimecode] = useState("00:00:00:00");
 
   // Read URL search params for OAuth errors on mount
   useEffect(() => {
@@ -74,6 +98,8 @@ export default function AdminPage() {
         if (oauthErr === "unauthorized_email") {
           const attemptEmail = params.get("email") || "this account";
           setError(`Access Denied: ${attemptEmail} is not in the authorized admin list. Add it to ADMIN_ALLOWED_EMAILS in .env to grant access.`);
+        } else if (oauthErr === "unverified_email") {
+          setError("Access Denied: Your Google email is not verified.");
         } else if (oauthErr === "google_not_configured") {
           setError("Google Sign-In is not yet configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to .env.");
           setShowGoogleHelp(true);
@@ -93,41 +119,31 @@ export default function AdminPage() {
     } catch {}
   }, []);
 
-  // 24fps Ticker in header
-  useEffect(() => {
-    const start = Date.now();
-    const interval = setInterval(() => {
-      const elapsed = Date.now() - start;
-      const totalFrames = Math.floor((elapsed / 1000) * 24);
-      const frames = totalFrames % 24;
-      const totalSec = Math.floor(totalFrames / 24);
-      const sec = totalSec % 60;
-      const totalMin = Math.floor(totalSec / 60);
-      const min = totalMin % 60;
-      const hrs = Math.floor(totalMin / 60);
-      setTimecode(
-        `${String(hrs).padStart(2, "0")}:${String(min).padStart(2, "0")}:${String(sec).padStart(2, "0")}:${String(frames).padStart(2, "0")}`
-      );
-    }, 41);
-    return () => clearInterval(interval);
-  }, []);
-
   const loadContent = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/content", { cache: "no-store" });
       if (!res.ok) {
         if (res.status === 401) {
           setContent(null);
+          setAuthStatus("unauthenticated");
+          return false;
+        }
+        if (res.status === 403) {
+          setContent(null);
+          setAuthStatus("forbidden");
           return false;
         }
         setError("Could not load site content.");
+        setAuthStatus("unauthenticated");
         return false;
       }
       const data = await res.json();
       setContent(data);
+      setAuthStatus("authenticated");
       return true;
     } catch {
       setError("Network error loading content.");
+      setAuthStatus("unauthenticated");
       return false;
     }
   }, []);
@@ -142,41 +158,27 @@ export default function AdminPage() {
         setGoogleConfigured(Boolean(session.googleConfigured));
         if (session.user) setUserEmail(session.user);
         if (session.authenticated) {
+          if (session.permissions && !session.permissions.canPublishCMS) {
+            setAuthStatus("forbidden");
+            return;
+          }
           await loadContent();
+        } else {
+          setAuthStatus("unauthenticated");
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setAuthStatus("unauthenticated");
+      });
     return () => {
       active = false;
     };
   }, [loadContent]);
 
-  const handleSignIn = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        setError(data.error || "Failed to access control room.");
-        return;
-      }
-      await loadContent();
-    } catch {
-      setError("Failed to sign in. Please verify your connection.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const handleSignOut = async () => {
     await fetch("/api/admin/logout", { method: "POST" });
     setContent(null);
+    setAuthStatus("unauthenticated");
     setDirty(false);
     setError("");
     setSuccessMsg("");
@@ -219,6 +221,58 @@ export default function AdminPage() {
   };
 
   // -------------------------------------------------------------
+  // LOADING / CHECKING CLEARANCE (prevents login screen flash)
+  // -------------------------------------------------------------
+  if (authStatus === "checking") {
+    return (
+      <main className="min-h-screen bg-[#0B0B0F] text-[#F4F1EA] flex items-center justify-center font-mono text-xs">
+        <div className="flex items-center gap-2 text-[#C6FF3D]">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#C6FF3D] animate-ping" />
+          <span>VERIFYING CONTROL ROOM CLEARANCE…</span>
+        </div>
+      </main>
+    );
+  }
+
+  // -------------------------------------------------------------
+  // FORBIDDEN CLEARANCE (Non-CMS role signed in)
+  // -------------------------------------------------------------
+  if (authStatus === "forbidden") {
+    return (
+      <main className="min-h-screen bg-[#0B0B0F] text-[#F4F1EA] flex flex-col items-center justify-center p-4">
+        <div className="w-full max-w-md bg-[#121217] border border-[#232326] p-6 sm:p-8 rounded-2xl shadow-2xl text-center space-y-4">
+          <BrandLockup href="/" className="mx-auto justify-center" />
+          <p className="font-mono text-xs text-[#FF5C5C] uppercase tracking-widest font-bold">
+            CLEARANCE RESTRICTED
+          </p>
+          <h1 className="font-display font-bold text-2xl text-[#F4F1EA]">
+            Principal / Producer Required
+          </h1>
+          <p className="font-mono text-xs text-[#A9A7A0] leading-relaxed">
+            Your signed-in role does not have CMS publish clearance. Continue to Team Operations Hub or switch accounts.
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <a
+              href="/team"
+              className="flex-1 h-10 rounded-lg bg-[#C6FF3D] !text-[#0B0B0F] font-mono text-xs font-bold uppercase inline-flex items-center justify-center"
+              style={{ color: "#0B0B0F" }}
+            >
+              Open Team Hub ↗
+            </a>
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="h-10 px-4 rounded-lg border border-[#2A2A30] text-[#A9A7A0] hover:text-white font-mono text-xs uppercase cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </main>
+    );
+  }
+
+  // -------------------------------------------------------------
   // LOGIN SCREEN
   // -------------------------------------------------------------
   if (!content) {
@@ -231,7 +285,7 @@ export default function AdminPage() {
           <span>SYS // 27_CREATIVE_STUDIO</span>
         </div>
         <div className="absolute top-6 right-6 font-mono text-xs text-[#C6FF3D]">
-          {timecode}
+          <AdminClockTicker />
         </div>
 
         <div className="relative z-10 w-full max-w-md bg-[#121217] border border-[#232326] p-6 sm:p-8 rounded-2xl shadow-2xl flex flex-col items-center text-center">
@@ -343,7 +397,7 @@ export default function AdminPage() {
         <div className="hidden sm:flex items-center gap-3 font-mono text-xs text-[#A9A7A0]">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-[#C6FF3D] animate-pulse" />
-            <span className="text-[#C6FF3D] tracking-wider">{timecode}</span>
+            <AdminClockTicker />
             <span className="text-[#555]">/ 24FPS</span>
           </div>
 
@@ -360,9 +414,11 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={() => setIsGuideOpen(true)}
-            className="hidden lg:inline-flex items-center gap-1.5 h-8 sm:h-9 px-3 rounded-lg border border-[#2A2A30] hover:border-[#C6FF3D] text-[#A9A7A0] hover:text-[#C6FF3D] font-mono text-xs transition-colors uppercase font-bold cursor-pointer"
+            aria-label="Media specs guide"
+            title="Media specs guide"
+            className="inline-flex items-center gap-1.5 h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg border border-[#2A2A30] hover:border-[#C6FF3D] text-[#A9A7A0] hover:text-[#C6FF3D] font-mono text-xs transition-colors uppercase font-bold cursor-pointer"
           >
-            <Info size={14} /> MEDIA SPECS
+            <Info size={14} /> <span className="hidden md:inline">MEDIA SPECS</span>
           </button>
 
           <a
@@ -387,9 +443,9 @@ export default function AdminPage() {
             type="button"
             onClick={handlePublish}
             disabled={busy || !dirty}
-            className={`inline-flex items-center gap-1.5 h-8 sm:h-9 px-4 rounded-lg font-mono text-xs font-bold uppercase tracking-wider transition-all cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 h-8 sm:h-9 px-4 rounded-lg font-mono text-xs font-bold uppercase tracking-wider transition-all ${
               dirty
-                ? "bg-[#C6FF3D] hover:bg-[#b0f025] !text-[#0B0B0F] shadow-lg shadow-[#C6FF3D]/20 animate-pulse"
+                ? "bg-[#C6FF3D] hover:bg-[#b0f025] !text-[#0B0B0F] shadow-lg shadow-[#C6FF3D]/20 animate-pulse cursor-pointer"
                 : "bg-[#1E1E24] text-[#666] border border-[#2A2A30] cursor-not-allowed"
             }`}
             style={dirty ? { color: "#0B0B0F" } : undefined}
@@ -717,12 +773,42 @@ export default function AdminPage() {
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
+                          disabled={index === 0}
+                          aria-label="Move film up"
+                          title="Move film up"
+                          onClick={() => {
+                            const next = [...(content.films || [])];
+                            [next[index], next[index - 1]] = [next[index - 1], next[index]];
+                            update((p) => ({ ...p, films: next }));
+                          }}
+                          className="p-1.5 rounded-lg hover:bg-[#1E1E24] text-[#A9A7A0] hover:text-[#F4F1EA] disabled:opacity-30 transition-colors cursor-pointer"
+                        >
+                          <ArrowUp size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={index === (content.films?.length || 0) - 1}
+                          aria-label="Move film down"
+                          title="Move film down"
+                          onClick={() => {
+                            const next = [...(content.films || [])];
+                            [next[index], next[index + 1]] = [next[index + 1], next[index]];
+                            update((p) => ({ ...p, films: next }));
+                          }}
+                          className="p-1.5 rounded-lg hover:bg-[#1E1E24] text-[#A9A7A0] hover:text-[#F4F1EA] disabled:opacity-30 transition-colors cursor-pointer"
+                        >
+                          <ArrowDown size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Delete film"
+                          title="Delete film"
                           onClick={() => {
                             if (confirm(`Delete "${film.title}"?`)) {
                               update((p) => ({ ...p, films: p.films.filter((_, i) => i !== index) }));
                             }
                           }}
-                          className="p-1.5 rounded-lg hover:bg-[#FF5C5C]/20 text-[#FF5C5C] transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-[#FF5C5C]/20 text-[#FF5C5C] ml-1 transition-colors cursor-pointer"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -864,6 +950,7 @@ export default function AdminPage() {
                       access: "ALL ACCESS // VIP",
                       stats: "100% Set Readiness",
                       featuredWork: "#reels",
+                      tags: ["Lighting", "Camera Rig", "Location Grip"],
                     };
                     update((p) => ({ ...p, people: [...(p.people || []), newPerson] }));
                   }}
@@ -1055,6 +1142,41 @@ export default function AdminPage() {
                     </div>
 
                     <div>
+                      <label className="block font-mono text-[11px] text-[#A9A7A0] uppercase tracking-wider mb-1.5 font-semibold">
+                        Badge Tags (Max 3 Chips on Card Front)
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        {[0, 1, 2].map((tagIdx) => {
+                          const currentTags = person.tags || ["Direction", "Story PD", "Camera"];
+                          return (
+                            <input
+                              key={`tag-${index}-${tagIdx}`}
+                              type="text"
+                              value={currentTags[tagIdx] ?? ""}
+                              placeholder={`Tag ${tagIdx + 1}`}
+                              maxLength={24}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                update((p) => {
+                                  const next = [...p.people];
+                                  const baseTags = [...(next[index].tags || ["Direction", "Story PD", "Camera"])];
+                                  while (baseTags.length < 3) baseTags.push("");
+                                  baseTags[tagIdx] = val;
+                                  next[index] = {
+                                    ...next[index],
+                                    tags: baseTags.slice(0, 3),
+                                  };
+                                  return { ...p, people: next };
+                                });
+                              }}
+                              className="w-full h-9 bg-[#16161D] border border-[#2A2A30] focus:border-[#C6FF3D] focus:ring-1 focus:ring-[#C6FF3D] rounded-lg px-3 text-xs font-mono text-[#F4F1EA] outline-none transition-colors"
+                            />
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div>
                       <label className="block font-mono text-[11px] text-[#A9A7A0] uppercase tracking-wider mb-1.5 font-semibold">Bio Paragraph</label>
                       <textarea
                         rows={2}
@@ -1204,12 +1326,14 @@ export default function AdminPage() {
                               aria-label="Delete deliverable"
                               title="Delete deliverable"
                               onClick={() => {
-                                update((p) => {
-                                  const next = [...p.packages];
-                                  const filtered = (next[index].deliverables || []).filter((_, i) => i !== dIdx);
-                                  next[index] = { ...next[index], deliverables: filtered };
-                                  return { ...p, packages: next };
-                                });
+                                if (confirm(`Delete deliverable "${item}"?`)) {
+                                  update((p) => {
+                                    const next = [...p.packages];
+                                    const filtered = (next[index].deliverables || []).filter((_, i) => i !== dIdx);
+                                    next[index] = { ...next[index], deliverables: filtered };
+                                    return { ...p, packages: next };
+                                  });
+                                }
                               }}
                               className="p-1.5 rounded-lg hover:bg-[#FF5C5C]/20 text-[#666] hover:text-[#FF5C5C] transition-colors shrink-0"
                             >
@@ -1225,7 +1349,8 @@ export default function AdminPage() {
                         <label className="block font-mono text-[10px] text-[#A9A7A0] uppercase tracking-wider mb-1 font-semibold">CTA Button Text</label>
                         <input
                           type="text"
-                          value={pkg.cta || "TALK TO US"}
+                          value={pkg.cta ?? ""}
+                          placeholder="TALK TO US"
                           onChange={(e) => {
                             const val = e.target.value;
                             update((p) => {
@@ -1345,7 +1470,23 @@ export default function AdminPage() {
                             const val = e.target.value;
                             update((p) => {
                               const next = [...p.caseStudies];
-                              next[index] = { ...next[index], client: val, title: val };
+                              next[index] = { ...next[index], client: val };
+                              return { ...p, caseStudies: next };
+                            });
+                          }}
+                          className="w-full h-9 bg-[#16161D] border border-[#2A2A30] focus:border-[#C6FF3D] focus:ring-1 focus:ring-[#C6FF3D] rounded-lg px-3 text-xs font-mono text-[#F4F1EA] outline-none transition-colors"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-mono text-[11px] text-[#A9A7A0] uppercase tracking-wider mb-1.5 font-semibold">Case Study Title</label>
+                        <input
+                          type="text"
+                          value={cs.title || ""}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            update((p) => {
+                              const next = [...p.caseStudies];
+                              next[index] = { ...next[index], title: val };
                               return { ...p, caseStudies: next };
                             });
                           }}
@@ -1480,6 +1621,13 @@ export default function AdminPage() {
                           update((p) => {
                             const next = [...p.caseStudies];
                             next[index] = { ...next[index], videoSrc: url };
+                            return { ...p, caseStudies: next };
+                          });
+                        }}
+                        onGeneratePoster={(pUrl) => {
+                          update((p) => {
+                            const next = [...p.caseStudies];
+                            next[index] = { ...next[index], posterSrc: pUrl };
                             return { ...p, caseStudies: next };
                           });
                         }}
@@ -1621,9 +1769,11 @@ export default function AdminPage() {
                           aria-label="Delete quote"
                           title="Delete quote"
                           onClick={() => {
-                            update((p) => ({ ...p, testimonials: p.testimonials.filter((_, i) => i !== index) }));
+                            if (confirm(`Delete testimonial from "${t.name || "Client"}"?`)) {
+                              update((p) => ({ ...p, testimonials: p.testimonials.filter((_, i) => i !== index) }));
+                            }
                           }}
-                          className="p-1.5 rounded-lg hover:bg-[#FF5C5C]/20 text-[#FF5C5C] transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-[#FF5C5C]/20 text-[#FF5C5C] transition-colors cursor-pointer"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -1721,7 +1871,13 @@ export default function AdminPage() {
                             Q #{index + 1}
                           </span>
                           <select
-                            value={faq.category || "Packages"}
+                            value={
+                              faq.category?.trim().toLowerCase() === "shoot day"
+                                ? "Shoot Day"
+                                : faq.category?.trim().toLowerCase() === "working together"
+                                ? "Working Together"
+                                : faq.category || "Packages"
+                            }
                             onChange={(e) => {
                               const val = e.target.value;
                               update((p) => {
@@ -1735,11 +1891,11 @@ export default function AdminPage() {
                             <option value="Packages">Packages</option>
                             <option value="Process">Process</option>
                             <option value="Pricing">Pricing</option>
-                            <option value="Shoot day">Shoot day</option>
+                            <option value="Shoot Day">Shoot Day</option>
                             <option value="Delivery">Delivery</option>
                             <option value="Rights">Rights</option>
                             <option value="Posting">Posting</option>
-                            <option value="Working together">Working together</option>
+                            <option value="Working Together">Working Together</option>
                             <option value="General">General</option>
                           </select>
                         </div>
@@ -1748,9 +1904,11 @@ export default function AdminPage() {
                           aria-label="Delete FAQ"
                           title="Delete FAQ"
                           onClick={() => {
-                            update((p) => ({ ...p, faqs: p.faqs.filter((_, i) => i !== index) }));
+                            if (confirm(`Delete FAQ "${faq.question || `#${index + 1}`}"?`)) {
+                              update((p) => ({ ...p, faqs: p.faqs.filter((_, i) => i !== index) }));
+                            }
                           }}
-                          className="p-1.5 rounded-lg hover:bg-[#FF5C5C]/20 text-[#FF5C5C] transition-colors"
+                          className="p-1.5 rounded-lg hover:bg-[#FF5C5C]/20 text-[#FF5C5C] transition-colors cursor-pointer"
                         >
                           <Trash2 size={14} />
                         </button>
@@ -1813,7 +1971,8 @@ export default function AdminPage() {
                     <label className="block font-mono text-[11px] text-[#A9A7A0] uppercase tracking-wider mb-1.5 font-semibold">Eyebrow Kicker</label>
                     <input
                       type="text"
-                      value={content.hero?.eyebrow || "27 creative studio / thoothukudi"}
+                      value={content.hero?.eyebrow ?? ""}
+                      placeholder="27 creative studio / thoothukudi"
                       onChange={(e) => {
                         const val = e.target.value;
                         update((p) => ({ ...p, hero: { ...p.hero, eyebrow: val } }));
@@ -1918,7 +2077,8 @@ export default function AdminPage() {
                   <label className="block font-mono text-[11px] text-[#A9A7A0] uppercase tracking-wider mb-1.5 font-semibold">Physical Studio Address</label>
                   <input
                     type="text"
-                    value={content.seo?.business?.address?.streetAddress || "Polpettai / Ettayapuram Road"}
+                    value={content.seo?.business?.address?.streetAddress ?? ""}
+                    placeholder="Polpettai / Ettayapuram Road"
                     onChange={(e) => {
                       const val = e.target.value;
                       update((p) => ({
@@ -2036,7 +2196,7 @@ export default function AdminPage() {
                     </div>
                     <input
                       type="text"
-                      value={content.seo?.siteName || "27 Creative Studio"}
+                      value={content.seo?.siteName ?? ""}
                       onChange={(e) => {
                         const val = e.target.value;
                         update((p) => ({
@@ -2068,7 +2228,7 @@ export default function AdminPage() {
                     </div>
                     <input
                       type="url"
-                      value={content.seo?.url || "https://27creativestudio.vercel.app"}
+                      value={content.seo?.url ?? ""}
                       onChange={(e) => {
                         const val = e.target.value;
                         update((p) => ({

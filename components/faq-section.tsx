@@ -231,24 +231,37 @@ export function FaqSection() {
     return faqItems;
   }, []);
 
-  // 1. Categories derived dynamically from data with clean logical ordering
+  // 1. Categories derived dynamically from data with clean logical ordering (normalized case)
   const categories = useMemo(() => {
     const preferredOrder = [
       "All",
       "Packages",
       "Process",
       "Pricing",
-      "Shoot day",
+      "Shoot Day",
       "Delivery",
       "Rights",
       "Posting",
-      "Working together",
+      "Working Together",
     ];
-    const unique = Array.from(new Set(rawFaqItems.map((item) => item.category)));
-    const sorted = [
-      ...preferredOrder.filter((cat) => cat === "All" || unique.includes(cat)),
-      ...unique.filter((cat) => !preferredOrder.includes(cat)),
-    ];
+    const normalizedMap = new Map<string, string>();
+    rawFaqItems.forEach((item) => {
+      const lower = item.category.trim().toLowerCase();
+      if (!normalizedMap.has(lower)) {
+        normalizedMap.set(lower, item.category.trim());
+      }
+    });
+    const sorted = ["All"];
+    preferredOrder.slice(1).forEach((pref) => {
+      if (normalizedMap.has(pref.toLowerCase())) {
+        sorted.push(pref);
+      }
+    });
+    normalizedMap.forEach((orig, lower) => {
+      if (!preferredOrder.some((p) => p.toLowerCase() === lower)) {
+        sorted.push(orig);
+      }
+    });
     return sorted;
   }, [rawFaqItems]);
 
@@ -260,10 +273,11 @@ export function FaqSection() {
     }));
   }, [rawFaqItems]);
 
-  // 3. Filter items by active category
+  // 3. Filter items by active category (case-insensitive)
   const filteredItems = useMemo(() => {
+    const activeLower = activeCategory.toLowerCase();
     return resolvedFaqList.filter((item) => {
-      return activeCategory === "All" || item.category === activeCategory;
+      return activeLower === "all" || item.category.trim().toLowerCase() === activeLower;
     });
   }, [resolvedFaqList, activeCategory]);
 

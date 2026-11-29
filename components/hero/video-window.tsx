@@ -81,7 +81,7 @@ export function VideoWindow({
         y: canHover && !shouldReduceMotion ? parallaxY : 0,
       }}
       initial={false}
-      animate={{ x: 0, opacity: 1 }}
+      animate={{ opacity: 1 }}
       transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
       className={`relative select-none ${className}`}
       onClick={onOpenReelModal}

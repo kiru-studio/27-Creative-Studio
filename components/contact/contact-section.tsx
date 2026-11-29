@@ -41,9 +41,18 @@ export function ContactSection({
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isFlashing, setIsFlashing] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
-  const [currentTimecode, setCurrentTimecode] = useState("00:00:00:00");
+  const latestTimecodeRef = useRef("00:00:00:00");
   const [frozenTimecode, setFrozenTimecode] = useState<string | undefined>(undefined);
   const [mobileFormOpen, setMobileFormOpen] = useState(false);
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   // Live Slate Sync from Form
   const [formValues, setFormValues] = useState<Partial<ContactFormValues>>({
@@ -88,7 +97,7 @@ export function ContactSection({
     setFormValues(vals);
   }, []);
 
-  // Listen for package selection from packages section to auto-open mobile sheet if on mobile
+  // Listen for package selection (event or ?package=... query) to auto-open mobile sheet & scroll
   useEffect(() => {
     const handlePackageEvent = () => {
       if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -100,6 +109,18 @@ export function ContactSection({
     };
     window.addEventListener("select-package", handlePackageEvent);
     window.addEventListener("close-mobile-sheet", handleCloseSheet);
+
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const pkg = searchParams.get("package") || (window.location.hash.includes("package=") ? window.location.hash.split("package=")[1]?.split("&")[0] : null);
+      if (pkg && window.location.hash.includes("contact")) {
+        sectionRef.current?.scrollIntoView({ behavior: "smooth" });
+        if (window.innerWidth < 1024) {
+          setMobileFormOpen(true);
+        }
+      }
+    } catch {}
+
     return () => {
       window.removeEventListener("select-package", handlePackageEvent);
       window.removeEventListener("close-mobile-sheet", handleCloseSheet);
@@ -112,7 +133,7 @@ export function ContactSection({
     playClapSound();
 
     // 2. Freeze timecode
-    const finalTc = tc || currentTimecode;
+    const finalTc = tc || latestTimecodeRef.current;
     setFrozenTimecode(finalTc);
 
     // 3. Flash & screen shake
@@ -142,9 +163,9 @@ export function ContactSection({
       ref={sectionRef}
       id="contact"
       aria-labelledby="contact-heading"
-      className="relative w-full py-16 sm:py-24 px-4 sm:px-6 lg:px-8 bg-[#0B0B0F] text-[#F4F1EA]"
+      className="relative w-full py-16 sm:py-24 bg-[#0B0B0F] text-[#F4F1EA]"
     >
-      <div className="max-w-7xl mx-auto">
+      <div className="w-full max-w-[var(--content-width)] mx-auto px-[var(--page-gutter)]">
         {/* ======================================================== */}
         {/* DESKTOP LAYOUT (lg+): Unified Two-Column Clapperboard    */}
         {/* ======================================================== */}
@@ -211,7 +232,9 @@ export function ContactSection({
               isSubmitting={isShut && !isSubmitted}
               isFrozen={Boolean(frozenTimecode)}
               frozenTimecode={frozenTimecode}
-              onTimecodeUpdate={setCurrentTimecode}
+              onTimecodeUpdate={(tc) => {
+                latestTimecodeRef.current = tc;
+              }}
               reducedMotion={reducedMotion}
             />
 
@@ -224,7 +247,7 @@ export function ContactSection({
                     {kicker}
                   </p>
                   <h2
-                    id="contact-heading"
+                    id={!isMobileViewport ? "contact-heading" : undefined}
                     className="mt-2 text-4xl lg:text-5xl font-black uppercase tracking-tight text-[#F4F1EA] font-display leading-[0.95]"
                   >
                     {heading}
@@ -247,31 +270,34 @@ export function ContactSection({
 
               {/* Right Column: Interactive Contact Form or SuccessWrap State */}
               <div className="col-span-7">
-                <AnimatePresence mode="wait">
-                  {isSubmitted ? (
-                    <SuccessWrap
-                      key="success"
-                      confirmationTimecode={frozenTimecode}
-                      onReset={handleResetForm}
-                      reducedMotion={reducedMotion}
-                    />
-                  ) : (
-                    <motion.div
-                      key="form"
-                      initial={reducedMotion ? false : { opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={reducedMotion ? undefined : { opacity: 0 }}
-                      transition={{ duration: 0.25 }}
-                    >
-                      <ContactForm
-                        onFormValuesChange={handleFormValuesChange}
-                        onSubmitSuccess={handleSubmitSuccess}
-                        currentTimecode={currentTimecode}
+                {!isMobileViewport && (
+                  <AnimatePresence mode="wait">
+                    {isSubmitted ? (
+                      <SuccessWrap
+                        key="success"
+                        confirmationTimecode={frozenTimecode}
+                        onReset={handleResetForm}
                         reducedMotion={reducedMotion}
                       />
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                    ) : (
+                      <motion.div
+                        key="form"
+                        initial={reducedMotion ? false : { opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={reducedMotion ? undefined : { opacity: 0 }}
+                        transition={{ duration: 0.25 }}
+                      >
+                        <ContactForm
+                          idPrefix=""
+                          onFormValuesChange={handleFormValuesChange}
+                          onSubmitSuccess={handleSubmitSuccess}
+                          getCurrentTimecode={() => latestTimecodeRef.current}
+                          reducedMotion={reducedMotion}
+                        />
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                )}
               </div>
             </div>
           </motion.div>
@@ -345,11 +371,12 @@ export function ContactSection({
                     <p className="font-mono text-xs text-[#C6FF3D] uppercase tracking-widest">
                       {kicker}
                     </p>
-                    <p
+                    <h2
+                      id={isMobileViewport ? "contact-heading" : undefined}
                       className="mt-1.5 text-3xl font-black uppercase tracking-tight text-[#F4F1EA] font-display leading-[0.95] m-0"
                     >
                       {heading}
-                    </p>
+                    </h2>
                   </div>
 
                   {/* Channels List */}
@@ -391,17 +418,19 @@ export function ContactSection({
           </div>
 
           {/* Slide-Up Cinema Slate Sheet Modal for Phone */}
-          <MobileBriefSheet
-            isOpen={mobileFormOpen}
-            onClose={() => setMobileFormOpen(false)}
-            onFormValuesChange={handleFormValuesChange}
-            onSubmitSuccess={(tc) => {
-              setMobileFormOpen(false);
-              handleSubmitSuccess(tc);
-            }}
-            currentTimecode={currentTimecode}
-            reducedMotion={reducedMotion}
-          />
+          {isMobileViewport && (
+            <MobileBriefSheet
+              isOpen={mobileFormOpen}
+              onClose={() => setMobileFormOpen(false)}
+              onFormValuesChange={handleFormValuesChange}
+              onSubmitSuccess={(tc) => {
+                setMobileFormOpen(false);
+                handleSubmitSuccess(tc);
+              }}
+              getCurrentTimecode={() => latestTimecodeRef.current}
+              reducedMotion={reducedMotion}
+            />
+          )}
         </div>
       </div>
     </section>

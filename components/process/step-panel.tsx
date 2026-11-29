@@ -82,10 +82,15 @@ export function StepPanel({
             className="flex flex-col gap-4"
           >
             {/* Meta Eyebrow with standardized Step indicator */}
-            <motion.div variants={itemVariants} className="flex items-center gap-3">
+            <motion.div variants={itemVariants} className="flex flex-wrap items-center gap-2.5">
               <span className="font-mono text-xs font-bold tracking-widest text-[#C6FF3D] uppercase px-2 py-0.5 rounded bg-[#C6FF3D]/10 border border-[#C6FF3D]/30">
                 Step {currentStep.stepNumber}
               </span>
+              {currentStep.meta && (
+                <span className="font-mono text-[11px] tracking-wider text-[#A9A7A0] uppercase">
+                  {currentStep.meta}
+                </span>
+              )}
             </motion.div>
 
             {/* Title & Tagline */}
