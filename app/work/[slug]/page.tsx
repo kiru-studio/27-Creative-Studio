@@ -4,8 +4,16 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowUpRight, MapPin } from "lucide-react";
 import { BrandLockup } from "@/components/brand-lockup";
 import { getCaseStudyBySlug, getCaseStudyPages } from "@/lib/seo-pages";
-import { getMediaStreamUrl } from "@/lib/media-utils";
+import {
+  getDriveEmbedUrl,
+  getDriveThumbnailUrl,
+  getMediaStreamUrl,
+  resolveRenderImage,
+} from "@/lib/media-utils";
 import { getSiteBaseUrl, whatsappHref } from "@/lib/site-content";
+import { DriveEmbedFrame } from "@/components/ui/drive-embed-frame";
+
+export const revalidate = 3600;
 
 const siteUrl = getSiteBaseUrl();
 
@@ -78,12 +86,20 @@ export default async function CaseStudyDetailPage({
     notFound();
   }
 
-  const streamUrl = cs.videoSrc ? getMediaStreamUrl(cs.videoSrc) : "";
+  const driveEmbedUrl = cs.videoSrc ? getDriveEmbedUrl(cs.videoSrc) : null;
+  const streamUrl = cs.videoSrc && !driveEmbedUrl ? getMediaStreamUrl(cs.videoSrc) : "";
   const fullVideoUrl = streamUrl.startsWith("http")
     ? streamUrl
     : streamUrl
       ? `${siteUrl}${streamUrl}`
       : "";
+  const rawThumbUrl =
+    cs.posterSrc ||
+    getDriveThumbnailUrl(cs.videoSrc, 1280) ||
+    `${siteUrl}/images/og-preview.png`;
+  const thumbUrl = rawThumbUrl.startsWith("/")
+    ? `${siteUrl}${rawThumbUrl}`
+    : resolveRenderImage(rawThumbUrl, 1280).src;
   const displayTitle =
     cs.client.toLowerCase() === cs.title.toLowerCase()
       ? cs.client
@@ -125,13 +141,13 @@ export default async function CaseStudyDetailPage({
     },
   ];
 
-  if (fullVideoUrl) {
+  if (fullVideoUrl || driveEmbedUrl) {
     graph.push({
       "@type": "VideoObject",
       name: `${cs.client} Campaign Film — 27 Creative Studio`,
       description: cs.shot || cs.result || cs.goal,
-      thumbnailUrl: [cs.posterSrc || `${siteUrl}/images/og-preview.png`],
-      contentUrl: fullVideoUrl,
+      thumbnailUrl: [thumbUrl],
+      ...(driveEmbedUrl ? { embedUrl: driveEmbedUrl } : { contentUrl: fullVideoUrl }),
       uploadDate: "2026-11-19T06:00:00+05:30",
       publisher: {
         "@id": `${siteUrl}/#organization`,
@@ -256,17 +272,24 @@ export default async function CaseStudyDetailPage({
           )}
         </section>
 
-        {streamUrl && (
+        {(driveEmbedUrl || streamUrl) && (
           <section aria-label="Campaign video reel" className="rounded-2xl overflow-hidden border border-[#2A2A30] bg-black aspect-video max-h-[520px]">
-            <video
-              src={streamUrl}
-              poster={cs.posterSrc || undefined}
-              controls
-              playsInline
-              preload="metadata"
-              className="w-full h-full object-contain"
-              aria-label={`${cs.client} campaign video`}
-            />
+            {driveEmbedUrl ? (
+              <DriveEmbedFrame
+                src={driveEmbedUrl}
+                title={`${cs.client} campaign video`}
+              />
+            ) : (
+              <video
+                src={streamUrl}
+                poster={cs.posterSrc || undefined}
+                controls
+                playsInline
+                preload="metadata"
+                className="w-full h-full object-contain"
+                aria-label={`${cs.client} campaign video`}
+              />
+            )}
           </section>
         )}
 

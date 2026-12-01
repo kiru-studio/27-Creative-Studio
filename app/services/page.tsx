@@ -7,6 +7,8 @@ import { siteContent, getSiteBaseUrl, whatsappHref } from "@/lib/site-content";
 
 const siteUrl = getSiteBaseUrl();
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Video Production, Instagram Reels & Local SEO in Thoothukudi",
   description:

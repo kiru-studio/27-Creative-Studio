@@ -32,7 +32,12 @@ import { ReelsSection } from "@/components/reels-section";
 import { ContactSection as ContactSectionComponent } from "@/components/contact";
 import { StickyMobileCta } from "@/components/ui/sticky-mobile-cta";
 import { siteContent } from "@/lib/site-content";
-import { getMediaStreamUrl } from "@/lib/media-utils";
+import {
+  getDriveEmbedUrl,
+  getMediaStreamUrl,
+  resolveRenderImage,
+} from "@/lib/media-utils";
+import { DriveEmbedFrame } from "@/components/ui/drive-embed-frame";
 
 const NAV_TICK_BASE_TOKENS = {
   medium: "--nav-tick-medium",
@@ -227,7 +232,13 @@ function ReelViewer({
           ‹
         </button>
         <div className={`reel-poster reel-poster-${index % 4}`}>
-          {item.videoSrc ? (
+          {item.videoSrc && getDriveEmbedUrl(item.videoSrc) ? (
+            <DriveEmbedFrame
+              src={getDriveEmbedUrl(item.videoSrc, true)!}
+              title={item.title}
+              className="viewer-video"
+            />
+          ) : item.videoSrc ? (
             <video
               ref={videoRef}
               className="viewer-video"
@@ -245,7 +256,7 @@ function ReelViewer({
           ) : item.posterSrc ? (
             <img
               className="poster-image"
-              src={item.posterSrc}
+              src={resolveRenderImage(item.posterSrc, 960).src}
               alt={`${item.client || "Client"} — ${item.title}`}
             />
           ) : null}
@@ -271,7 +282,7 @@ function ReelViewer({
           <p>
             {item.delivered ?? item.type} · {item.meta}
           </p>
-          {item.videoSrc && (
+          {item.videoSrc && !getDriveEmbedUrl(item.videoSrc) && (
             <button
               className="sound-toggle"
               onClick={() => setSoundOn((value) => !value)}

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Volume2, VolumeX, X } from "lucide-react";
 import { heroConfig } from "@/data/hero";
-import { getMediaStreamUrl } from "@/lib/media-utils";
+import { getDriveEmbedUrl, getMediaStreamUrl } from "@/lib/media-utils";
+import { DriveEmbedFrame } from "@/components/ui/drive-embed-frame";
 import { HudCorners } from "./hud-corners";
 
 interface ReelModalProps {
@@ -113,7 +114,12 @@ export function ReelModal({
 
             {/* Video Container */}
             <div className="relative w-full h-full flex items-center justify-center bg-black">
-              {videoSrc ? (
+              {videoSrc && getDriveEmbedUrl(videoSrc) ? (
+                <DriveEmbedFrame
+                  src={getDriveEmbedUrl(videoSrc, true)!}
+                  title={posterLabel || "27 Creative Studio Showreel"}
+                />
+              ) : videoSrc ? (
                 <video
                   ref={videoRef}
                   src={getMediaStreamUrl(videoSrc)}
@@ -154,7 +160,7 @@ export function ReelModal({
               </div>
 
               <div className="flex items-center gap-2 pointer-events-auto">
-                {videoSrc && (
+                {videoSrc && !getDriveEmbedUrl(videoSrc) && (
                   <button
                     type="button"
                     onClick={() => setIsMuted((prev) => !prev)}

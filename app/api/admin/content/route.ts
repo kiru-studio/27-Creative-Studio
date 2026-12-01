@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import masterContent from "@/content/site-content.json";
 import fs from "node:fs";
 import path from "node:path";
@@ -74,6 +75,7 @@ export async function PUT(request: Request) {
     const filePath = path.join(process.cwd(), "content", "site-content.json");
     fs.writeFileSync(filePath, serialized, "utf-8");
     savedLocally = true;
+    revalidatePath("/", "layout");
   } catch (fsErr) {
     console.warn("Could not write to local content file:", fsErr);
   }

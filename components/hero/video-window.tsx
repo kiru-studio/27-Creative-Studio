@@ -1,10 +1,16 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import { heroConfig } from "@/data/hero";
 import { siteContent } from "@/lib/site-content";
-import { getMediaStreamUrl } from "@/lib/media-utils";
+import {
+  getDriveEmbedUrl,
+  getDriveThumbnailUrl,
+  getMediaStreamUrl,
+  resolveRenderImage,
+} from "@/lib/media-utils";
 
 interface VideoWindowProps {
   isMuted?: boolean;
@@ -72,6 +78,14 @@ export function VideoWindow({
   }, [isMuted]);
 
   const clipPathStyle = heroConfig.clipPath || "polygon(14% 0%, 100% 0%, 86% 100%, 0% 100%)";
+  const rawVideoSrc = siteContent.hero?.videoSrc || heroConfig.videoSrc || "";
+  const rawPosterSrc =
+    siteContent.hero?.posterSrc ||
+    heroConfig.posterSrc ||
+    getDriveThumbnailUrl(rawVideoSrc, 1280) ||
+    "";
+  const isDriveVideo = Boolean(rawVideoSrc && getDriveEmbedUrl(rawVideoSrc));
+  const resolvedPoster = resolveRenderImage(rawPosterSrc, 1280);
 
   return (
     <motion.div
@@ -103,12 +117,12 @@ export function VideoWindow({
           WebkitClipPath: clipPathStyle,
         }}
       >
-        {/* Video Element or Animated Gradient Fallback */}
-        {siteContent.hero?.videoSrc || heroConfig.videoSrc ? (
+        {/* Direct CDN Video (non-Drive), Drive Poster Frame -> Modal Embed, or Gradient Fallback */}
+        {rawVideoSrc && !isDriveVideo ? (
           <video
             ref={videoRef}
-            src={getMediaStreamUrl(siteContent.hero?.videoSrc || heroConfig.videoSrc)}
-            poster={siteContent.hero?.posterSrc || heroConfig.posterSrc || undefined}
+            src={getMediaStreamUrl(rawVideoSrc)}
+            poster={resolvedPoster.src || undefined}
             autoPlay
             loop
             muted={isMuted}
@@ -119,6 +133,20 @@ export function VideoWindow({
             onContextMenu={(e) => e.preventDefault()}
             className="w-full h-full object-cover"
           />
+        ) : resolvedPoster.src ? (
+          <div className="relative w-full h-full overflow-hidden bg-[var(--ink)]">
+            <Image
+              src={resolvedPoster.src}
+              alt={siteContent.hero?.posterLabel || "27 Creative Studio Featured Showreel"}
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 480px"
+              unoptimized={resolvedPoster.unoptimized}
+              className={`object-cover ${
+                !shouldReduceMotion ? "transition-transform duration-700 group-hover:scale-105" : ""
+              }`}
+            />
+          </div>
         ) : (
           <div className="w-full h-full relative overflow-hidden bg-gradient-to-br from-[var(--industry)] via-[#9bc628] to-[var(--ink)]">
             {/* Subtle animated light sweep across lime slab */}
@@ -150,8 +178,14 @@ export function VideoWindow({
           aria-hidden="true"
         />
 
-        {/* Hover Cue: Viewfinder Play Badge */}
-        <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 pointer-events-none">
+        {/* Hover Cue: Viewfinder Play Badge (always visible over still poster when using Drive embed) */}
+        <div
+          className={`absolute inset-0 flex items-center justify-center transition-opacity duration-200 pointer-events-none ${
+            rawVideoSrc && !isDriveVideo
+              ? "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+              : "opacity-90 group-hover:opacity-100 group-focus-visible:opacity-100"
+          }`}
+        >
           <div className="px-3.5 py-1.5 rounded-full bg-[var(--ink)]/85 border border-[var(--industry)] text-[var(--industry)] font-mono text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg backdrop-blur-sm">
             <span>▶</span>
             <span>PLAY REEL</span>

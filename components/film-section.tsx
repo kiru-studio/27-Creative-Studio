@@ -19,11 +19,13 @@ import {
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { siteContent } from "@/lib/site-content";
 import {
+  getDriveEmbedUrl,
   getMediaStreamUrl,
   parseMediaUrl,
   resolveRenderImage,
 } from "@/lib/media-utils";
 import { VideoPlayer } from "@/components/ui/video-player";
+import { DriveEmbedFrame } from "@/components/ui/drive-embed-frame";
 
 export type FilmVideoItem = {
   id: string;
@@ -246,7 +248,12 @@ export function MainPlayer({
       onMouseMove={handlePointerInteraction}
       onTouchStart={handlePointerInteraction}
     >
-      {item.src ? (
+      {item.src && getDriveEmbedUrl(item.src) && playing ? (
+        <DriveEmbedFrame
+          src={getDriveEmbedUrl(item.src, true)!}
+          title={`${item.client} — ${item.title}`}
+        />
+      ) : item.src && !getDriveEmbedUrl(item.src) ? (
         <VideoPlayer
           src={item.src}
           poster={item.posterSrc}
@@ -475,7 +482,7 @@ export function VideoCard({
         }}
         transition={{ duration: 0.25, ease: "easeOut" }}
       >
-        {item.src ? (
+        {item.src && !getDriveEmbedUrl(item.src) ? (
           <video
             ref={videoRef}
             className="film-video"

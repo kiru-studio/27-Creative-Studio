@@ -20,6 +20,20 @@ const ALLOWED_MIME_TO_EXT: Record<string, string[]> = {
   "video/quicktime": [".mov"],
 };
 
+function hasConfiguredBlobToken(): boolean {
+  const token = process.env.BLOB_READ_WRITE_TOKEN;
+  return Boolean(token && !token.includes("replace"));
+}
+
+export async function GET(request: Request) {
+  const auth = await requireAdminPermission(request, "canPublishCMS");
+  if (!auth.ok) return auth.response;
+  return NextResponse.json(
+    { blobEnabled: hasConfiguredBlobToken() },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
+}
+
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
     return NextResponse.json({ error: "Request rejected." }, { status: 403 });
@@ -31,6 +45,15 @@ export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") || "";
 
   if (contentType.includes("multipart/form-data")) {
+    if (process.env.VERCEL === "1") {
+      return NextResponse.json(
+        {
+          error:
+            "Serverless uploads cannot exceed 4.5 MB or write local files. Configure BLOB_READ_WRITE_TOKEN or paste a Google Drive / Cloudinary URL.",
+        },
+        { status: 503 },
+      );
+    }
     try {
       const formData = await request.formData();
       const file = formData.get("file") as File | null;
@@ -85,8 +108,7 @@ export async function POST(request: Request) {
     }
   }
 
-  const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  if (blobToken && !blobToken.includes("replace")) {
+  if (hasConfiguredBlobToken()) {
     try {
       const { handleUpload } = await import("@vercel/blob/client");
       const body = await request.json();
@@ -97,6 +119,7 @@ export async function POST(request: Request) {
           allowedContentTypes: Object.keys(ALLOWED_MIME_TO_EXT),
           maximumSizeInBytes: 150 * 1024 * 1024,
           addRandomSuffix: true,
+          cacheControlMaxAge: 60 * 60 * 24 * 30,
           tokenPayload: "27-studio-admin",
         }),
       });

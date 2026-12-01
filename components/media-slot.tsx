@@ -2,7 +2,12 @@
 
 import Image from 'next/image'
 import { useEffect, useRef, useState } from 'react'
-import { getMediaStreamUrl, resolveRenderImage } from '@/lib/media-utils'
+import {
+  getDriveEmbedUrl,
+  getMediaStreamUrl,
+  resolveRenderImage,
+} from '@/lib/media-utils'
+import { DriveEmbedFrame } from '@/components/ui/drive-embed-frame'
 
 type MediaSlotProps = {
   label: string
@@ -34,7 +39,13 @@ export function MediaSlot({
       className={`media-slot ${className}`}
       aria-hidden={hideLabel ? true : undefined}
     >
-      {started && src ? (
+      {started && src && getDriveEmbedUrl(src) ? (
+        <DriveEmbedFrame
+          src={getDriveEmbedUrl(src, true)!}
+          title={label}
+          className="media-video"
+        />
+      ) : started && src ? (
         <video
           ref={videoRef}
           className="media-video"

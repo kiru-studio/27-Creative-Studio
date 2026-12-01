@@ -20,12 +20,14 @@ import {
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { siteContent } from "@/lib/site-content";
 import {
+  getDriveEmbedUrl,
   getMediaStreamUrl,
   parseMediaUrl,
   resolveRenderImage,
 } from "@/lib/media-utils";
 import { slugifyText } from "@/lib/seo-pages";
 import { VideoPlayer } from "@/components/ui/video-player";
+import { DriveEmbedFrame } from "@/components/ui/drive-embed-frame";
 
 // ==========================================
 // 0. TYPES & DATA ARRAY
@@ -451,8 +453,13 @@ export function CasePanel({
 
           <div className="relative w-full aspect-[16/9] rounded-xl overflow-hidden bg-black border border-[var(--line,#2A2A30)] shadow-2xl flex items-center justify-center">
 
-          {/* Video element with standard 16:9 dimension & custom non-downloadable player */}
-          {item.videoSrc ? (
+          {/* Video element or Google Drive embed (mounted only when expanded to save bandwidth) */}
+          {item.videoSrc && isOpen && getDriveEmbedUrl(item.videoSrc) ? (
+            <DriveEmbedFrame
+              src={getDriveEmbedUrl(item.videoSrc, true)!}
+              title={`${item.client || "Case study"} — ${item.title}`}
+            />
+          ) : item.videoSrc && !getDriveEmbedUrl(item.videoSrc) ? (
             <VideoPlayer
               ref={videoRef}
               src={getMediaStreamUrl(item.videoSrc)}

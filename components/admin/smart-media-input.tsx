@@ -11,7 +11,12 @@ import {
   Upload,
   AlertTriangle,
 } from "lucide-react";
-import { parseMediaUrl, normalizeMediaInput } from "@/lib/media-utils";
+import {
+  parseMediaUrl,
+  normalizeMediaInput,
+  resolveRenderImage,
+} from "@/lib/media-utils";
+import { DriveEmbedFrame } from "@/components/ui/drive-embed-frame";
 
 interface SmartMediaInputProps {
   label: string;
@@ -57,6 +62,26 @@ export function SmartMediaInput({
     setUploading(true);
     setUploadError("");
     try {
+      const capRes = await fetch("/api/admin/media", { cache: "no-store" });
+      const caps = (await capRes.json().catch(() => ({}))) as { blobEnabled?: boolean };
+
+      if (caps.blobEnabled) {
+        const { upload } = await import("@vercel/blob/client");
+        const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const blob = await upload(`media/${Date.now()}-${cleanName}`, file, {
+          access: "public",
+          handleUploadUrl: "/api/admin/media",
+          multipart: file.size > 4 * 1024 * 1024,
+        });
+        onChange(blob.url);
+        return;
+      }
+
+      if (file.size > 25 * 1024 * 1024) {
+        setUploadError("Local uploads are limited to 25 MB. Paste a Google Drive or Cloudinary URL instead.");
+        return;
+      }
+
       const formData = new FormData();
       formData.append("file", file);
       const res = await fetch("/api/admin/media", {
@@ -69,8 +94,10 @@ export function SmartMediaInput({
         return;
       }
       onChange(json.url);
-    } catch {
-      setUploadError("Network error while uploading media.");
+    } catch (err) {
+      setUploadError(
+        err instanceof Error && err.message ? err.message : "Network error while uploading media.",
+      );
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -195,24 +222,32 @@ export function SmartMediaInput({
             </p>
           ) : mediaType === "video" ? (
             <div className="w-full flex flex-col items-center">
-              <video
-                src={parsed.streamUrl}
-                controls
-                controlsList="nodownload nofullscreen noremoteplayback"
-                disablePictureInPicture
-                onContextMenu={(e) => e.preventDefault()}
-                playsInline
-                preload="metadata"
-                className="w-full max-h-56 rounded bg-black object-contain"
-                onError={() => setPreviewError(true)}
-              />
-              <span className="font-mono text-[9px] text-[#666] uppercase tracking-wider mt-1">24FPS PREVIEW</span>
+              {parsed.isGoogleDrive ? (
+                <div className="w-full aspect-video max-h-56 rounded overflow-hidden bg-black">
+                  <DriveEmbedFrame src={parsed.previewUrl} title={label} />
+                </div>
+              ) : (
+                <video
+                  src={parsed.streamUrl}
+                  controls
+                  controlsList="nodownload nofullscreen noremoteplayback"
+                  disablePictureInPicture
+                  onContextMenu={(e) => e.preventDefault()}
+                  playsInline
+                  preload="metadata"
+                  className="w-full max-h-56 rounded bg-black object-contain"
+                  onError={() => setPreviewError(true)}
+                />
+              )}
+              <span className="font-mono text-[9px] text-[#666] uppercase tracking-wider mt-1">
+                {parsed.isGoogleDrive ? "GOOGLE DRIVE PREVIEW" : "24FPS PREVIEW"}
+              </span>
             </div>
           ) : (
             <div className="w-full flex flex-col items-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={parsed.streamUrl}
+                src={resolveRenderImage(value, 800).src || parsed.streamUrl}
                 alt={label}
                 className="w-full max-h-48 rounded object-contain bg-black/40"
                 onError={() => setPreviewError(true)}

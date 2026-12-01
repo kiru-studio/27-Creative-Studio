@@ -5,7 +5,7 @@ import Image from "next/image";
 import { motion, useInView } from "framer-motion";
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
 import { siteContent, type WorkItem } from "@/lib/site-content";
-import { resolveRenderImage } from "@/lib/media-utils";
+import { getDriveThumbnailUrl, resolveRenderImage } from "@/lib/media-utils";
 
 interface ReelsSectionProps {
   kicker?: string;
@@ -116,9 +116,12 @@ export function ReelsSection({
                 aria-haspopup="dialog"
               >
                 {/* 1. Poster Image / Art */}
-                {item.posterSrc ? (
+                {(item.posterSrc || getDriveThumbnailUrl(item.videoSrc, 720)) ? (
                   (() => {
-                    const resolved = resolveRenderImage(item.posterSrc, 720);
+                    const resolved = resolveRenderImage(
+                      item.posterSrc || getDriveThumbnailUrl(item.videoSrc, 720) || "",
+                      720,
+                    );
                     return (
                       <Image
                         className="reel-card-image"

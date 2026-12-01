@@ -59,7 +59,7 @@ export function MediaGuideModal({ isOpen, onClose }: MediaGuideModalProps) {
               <span>Method 1: Google Drive (100% Free · Unlimited Personal Accounts)</span>
             </div>
             <p className="text-[#A9A7A0] mb-3">
-              You can paste any standard Google Drive share link directly into any video or image field. The Admin will automatically convert it into a streamable direct link. Note: convert iPhone `.mov` uploads to `.mp4` (H.264/AAC) for reliable playback on Chrome/Android.
+              Paste any public Google Drive share link directly into a video or image field. Images load straight from Google CDN and videos stream through Drive&apos;s embed player (`0` Vercel Origin transfer). Convert `.mov` clips to H.264 `.mp4` for fastest cross-browser playback.
             </p>
             <div className="bg-[#0B0B0F] p-3 rounded border border-[#232326] space-y-2">
               <p className="text-[#FFF] font-semibold">Step-by-step instructions:</p>

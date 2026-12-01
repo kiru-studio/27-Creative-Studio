@@ -12,6 +12,8 @@ import { siteContent, getSiteBaseUrl, whatsappHref } from "@/lib/site-content";
 
 const siteUrl = getSiteBaseUrl();
 
+export const revalidate = 3600;
+
 export function generateStaticParams() {
   return SERVICE_LANDING_PAGES.map((s) => ({ slug: s.slug }));
 }

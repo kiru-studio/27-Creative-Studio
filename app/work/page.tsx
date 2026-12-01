@@ -7,6 +7,8 @@ import { siteContent, getSiteBaseUrl } from "@/lib/site-content";
 
 const siteUrl = getSiteBaseUrl();
 
+export const revalidate = 3600;
+
 export const metadata: Metadata = {
   title: "Case Studies & Client Growth Results in Thoothukudi",
   description:

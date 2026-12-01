@@ -34,27 +34,48 @@ export function extractGoogleDriveId(url: string): string | null {
 }
 
 /**
+ * Direct embed player URL for Google Drive videos so browsers stream from
+ * Google's own CDN via <iframe> instead of proxying bytes through Vercel.
+ */
+export function getDriveEmbedUrl(rawUrl?: string, autoPlay = false): string | null {
+  const driveId = rawUrl ? extractGoogleDriveId(rawUrl) : null;
+  if (!driveId) return null;
+  return `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview${autoPlay ? "?autoplay=1" : ""}`;
+}
+
+/**
+ * Direct Google Drive image/video thumbnail URL served directly from Google CDN
+ * without Vercel Image Optimization or serverless origin transfer.
+ */
+export function getDriveThumbnailUrl(rawUrl?: string, width = 1280): string | null {
+  const driveId = rawUrl ? extractGoogleDriveId(rawUrl) : null;
+  if (!driveId) return null;
+  return `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w${width}`;
+}
+
+/**
  * Formats a Google Drive link into direct usable URLs:
- * - For images: high-resolution direct thumbnail (`lh3.googleusercontent.com/d/ID=w1920`)
- * - For videos: internal streaming proxy (`/api/media/stream?id=ID`) to bypass CORP
+ * - Images: direct Google CDN URL (`lh3.googleusercontent.com/d/ID=w1920`)
+ * - Videos: direct Drive download URL (`drive.google.com/uc?export=download&id=ID`)
+ *   paired with `previewUrl` (`drive.google.com/file/d/ID/preview`) for embeds.
  */
 export function parseMediaUrl(url: string, explicitType?: "video" | "image"): ParsedMediaUrl {
   const trimmed = (url || "").trim();
   const driveId = extractGoogleDriveId(trimmed);
 
   if (driveId) {
-    const isVideo = explicitType === "video" || /video/i.test(trimmed);
+    const isVideo = explicitType === "video" || /video|export=download/i.test(trimmed);
     const streamUrl = isVideo
-      ? `/api/media/stream?id=${encodeURIComponent(driveId)}`
-      : `https://lh3.googleusercontent.com/d/${driveId}=w1920`;
+      ? `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`
+      : `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w1920`;
 
     return {
       original: trimmed,
       isGoogleDrive: true,
       googleDriveId: driveId,
       streamUrl,
-      previewUrl: `https://drive.google.com/file/d/${driveId}/preview`,
-      posterSuggestionUrl: `https://lh3.googleusercontent.com/d/${driveId}=w1920`,
+      previewUrl: `https://drive.google.com/file/d/${encodeURIComponent(driveId)}/preview`,
+      posterSuggestionUrl: `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w1920`,
       type: isVideo ? "video" : "image",
     };
   }
@@ -81,18 +102,15 @@ export function parseMediaUrl(url: string, explicitType?: "video" | "image"): Pa
 }
 
 /**
- * Converts any media URL into a playable stream URL.
- * If the URL is a Google Drive video link, routes it through our internal
- * high-performance streaming proxy (`/api/media/stream?id=...`) to bypass
- * browser CORP (Cross-Origin Resource Policy) restrictions and enable
- * seamless HTTP 206 range-based inline streaming.
+ * Converts any media URL directly into its external stream URL without
+ * proxying media bytes through Vercel Serverless Functions.
  */
 export function getMediaStreamUrl(rawUrl?: string): string {
   if (!rawUrl || typeof rawUrl !== "string") return "";
   const trimmed = rawUrl.trim();
   const driveId = extractGoogleDriveId(trimmed);
   if (driveId) {
-    return `/api/media/stream?id=${encodeURIComponent(driveId)}`;
+    return `https://drive.google.com/uc?export=download&id=${encodeURIComponent(driveId)}`;
   }
   return trimmed;
 }
@@ -120,7 +138,7 @@ export function normalizeMediaInput(rawUrl: string, mediaType: "video" | "image"
 /**
  * Resolves an image URL cleanly for Next.js `<Image>` while resizing Google
  * Drive CDN links (`lh3.googleusercontent.com/d/{id}=w{size}`) directly to the
- * target display width and safely falling back to `unoptimized` for unconfigured hosts.
+ * target display width and ALWAYS bypassing `/_next/image` for Google URLs.
  */
 export function resolveRenderImage(
   rawUrl?: string,
@@ -137,10 +155,23 @@ export function resolveRenderImage(
     return { src: trimmed, unoptimized: false };
   }
 
-  // Google Photos / Drive image CDN supports direct `=w{width}` resizing; keep unoptimized so Google doesn't 403 server proxy requests
-  if (/^https:\/\/lh3\.googleusercontent\.com\//i.test(trimmed)) {
-    const resized = trimmed.replace(/=w\d+$/i, `=w${maxWidth}`);
+  // Google Photos / Drive image CDN supports direct `=w{width}` resizing; always unoptimized so `/_next/image` never fetches Drive
+  if (/^https:\/\/(?:lh\d+|drive)\.googleusercontent\.com\//i.test(trimmed)) {
+    const resized = /=w\d+/i.test(trimmed)
+      ? trimmed.replace(/=w\d+$/i, `=w${maxWidth}`)
+      : trimmed.includes("/d/") && !trimmed.includes("=")
+        ? `${trimmed}=w${maxWidth}`
+        : trimmed;
     return { src: resized, unoptimized: true };
+  }
+
+  // Any Drive link (share/open/uc/thumbnail) normalizes directly to Google CDN and bypasses `/_next/image`
+  const driveId = extractGoogleDriveId(trimmed);
+  if (driveId) {
+    return {
+      src: `https://lh3.googleusercontent.com/d/${encodeURIComponent(driveId)}=w${maxWidth}`,
+      unoptimized: true,
+    };
   }
 
   // Configured fast CDNs allowed via next.config.mjs remotePatterns

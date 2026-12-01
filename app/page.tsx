@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
 import { siteContent, getSiteBaseUrl } from "@/lib/site-content";
-import { getMediaStreamUrl } from "@/lib/media-utils";
+import {
+  getDriveEmbedUrl,
+  getDriveThumbnailUrl,
+  getMediaStreamUrl,
+  resolveRenderImage,
+} from "@/lib/media-utils";
 import { HomePageClient } from "@/components/home-page-client";
+
+export const revalidate = 3600;
 
 const siteUrl = getSiteBaseUrl();
 
@@ -42,16 +49,21 @@ export default function Page() {
     "India",
   ];
   const leadPerson = siteContent.people?.[0];
-  const heroVideoPath = siteContent.hero?.videoSrc
-    ? getMediaStreamUrl(siteContent.hero.videoSrc)
-    : "";
+  const heroVideoSrcRaw = siteContent.hero?.videoSrc || "";
+  const heroDriveEmbedUrl = getDriveEmbedUrl(heroVideoSrcRaw);
+  const heroVideoPath = heroVideoSrcRaw && !heroDriveEmbedUrl ? getMediaStreamUrl(heroVideoSrcRaw) : "";
   const heroVideoUrl = heroVideoPath.startsWith("http")
     ? heroVideoPath
     : heroVideoPath
       ? `${siteUrl}${heroVideoPath}`
       : "";
-  const heroPosterUrl =
-    siteContent.hero?.posterSrc || `${siteUrl}/images/og-preview.png`;
+  const heroPosterRaw =
+    siteContent.hero?.posterSrc ||
+    getDriveThumbnailUrl(heroVideoSrcRaw, 1280) ||
+    `${siteUrl}/images/og-preview.png`;
+  const heroPosterUrl = heroPosterRaw.startsWith("/")
+    ? `${siteUrl}${heroPosterRaw}`
+    : resolveRenderImage(heroPosterRaw, 1280).src;
 
   const graph: Record<string, unknown>[] = [
     {
@@ -164,14 +176,14 @@ export default function Page() {
     },
   ];
 
-  if (heroVideoUrl) {
+  if (heroVideoUrl || heroDriveEmbedUrl) {
     graph.push({
       "@type": "VideoObject",
       "@id": `${siteUrl}/#hero-reel`,
       name: `${siteContent.seo.siteName} Showreel — ${siteContent.hero.posterLabel || "Thoothukudi Reels"}`,
       description: siteContent.hero.body,
       thumbnailUrl: [heroPosterUrl],
-      contentUrl: heroVideoUrl,
+      ...(heroDriveEmbedUrl ? { embedUrl: heroDriveEmbedUrl } : { contentUrl: heroVideoUrl }),
       uploadDate: "2026-11-19T06:00:00+05:30",
       publisher: {
         "@id": `${siteUrl}/#organization`,
@@ -187,18 +199,29 @@ export default function Page() {
   ];
   portfolioItems.forEach((item, idx) => {
     if (!item.videoSrc) return;
-    const rawStream = getMediaStreamUrl(item.videoSrc);
+    const driveEmbed = getDriveEmbedUrl(item.videoSrc);
+    const rawStream = !driveEmbed ? getMediaStreamUrl(item.videoSrc) : "";
     const fullUrl = rawStream.startsWith("http")
       ? rawStream
-      : `${siteUrl}${rawStream}`;
+      : rawStream
+        ? `${siteUrl}${rawStream}`
+        : "";
+    const rawThumb =
+      item.posterSrc ||
+      getDriveThumbnailUrl(item.videoSrc, 1280) ||
+      `${siteUrl}/images/og-preview.png`;
+    const thumbUrl = rawThumb.startsWith("/")
+      ? `${siteUrl}${rawThumb}`
+      : resolveRenderImage(rawThumb, 1280).src;
+
     graph.push({
       "@type": "VideoObject",
       "@id": `${siteUrl}/#portfolio-video-${idx}`,
       name: `${item.client ? `${item.client} — ` : ""}${item.title}`,
       description:
         item.goal || item.result || `${item.type} produced by 27 Creative Studio`,
-      thumbnailUrl: [item.posterSrc || `${siteUrl}/images/og-preview.png`],
-      contentUrl: fullUrl,
+      thumbnailUrl: [thumbUrl],
+      ...(driveEmbed ? { embedUrl: driveEmbed } : { contentUrl: fullUrl }),
       uploadDate: "2026-11-19T06:00:00+05:30",
       publisher: {
         "@id": `${siteUrl}/#organization`,
