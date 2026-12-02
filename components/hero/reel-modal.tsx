@@ -77,6 +77,23 @@ export function ReelModal({
     };
   }, [isOpen, onClose, returnFocusTo]);
 
+  // Guarantee immediate playback on modal open (with muted fallback if unmuted autoplay is blocked)
+  useEffect(() => {
+    if (!isOpen || !videoRef.current) return;
+    const vid = videoRef.current;
+    vid.muted = isMuted;
+    const playPromise = vid.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => setIsPlaying(true))
+        .catch(() => {
+          vid.muted = true;
+          setIsMuted(true);
+          void vid.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
+        });
+    }
+  }, [isOpen, videoSrc]);
+
   // Handle play/pause toggle
   const togglePlay = () => {
     if (!videoRef.current) return;

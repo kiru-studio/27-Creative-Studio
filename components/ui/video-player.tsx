@@ -257,7 +257,7 @@ const VideoPlayer = React.forwardRef<HTMLVideoElement, VideoPlayerProps>(
           });
         }
       }
-    }, [props.autoPlay]);
+    }, [props.autoPlay, src]);
 
     React.useEffect(() => {
       const handleKeyDown = (e: KeyboardEvent) => {
@@ -348,11 +348,11 @@ const VideoPlayer = React.forwardRef<HTMLVideoElement, VideoPlayerProps>(
 
         {showControls && (
           <>
-            {/* Center: Pure Play / Pause Icon Only (Sleek, smaller size, brand lime green #C6FF3D) */}
+            {/* Center: Pure Play / Pause Icon Only (Always visible when paused so touch/desktop clicks are obvious) */}
             <div
               className={cn(
                 "absolute inset-0 flex items-center justify-center pointer-events-none transition-opacity duration-300 z-20",
-                isControlsVisible ? "opacity-100" : "opacity-0",
+                !isPlaying || isControlsVisible ? "opacity-100" : "opacity-0",
               )}
             >
               <button
@@ -363,10 +363,10 @@ const VideoPlayer = React.forwardRef<HTMLVideoElement, VideoPlayerProps>(
                 }}
                 className={cn(
                   "p-3 text-[#C6FF3D] transition-all duration-200 cursor-pointer drop-shadow-[0_3px_14px_rgba(0,0,0,0.95)] hover:drop-shadow-[0_0_20px_rgba(198,255,61,0.7)] hover:scale-115 active:scale-90 filter outline-none",
-                  isControlsVisible ? "pointer-events-auto" : "pointer-events-none",
+                  !isPlaying || isControlsVisible ? "pointer-events-auto" : "pointer-events-none",
                 )}
                 aria-label={isPlaying ? "Pause video" : "Play video"}
-                tabIndex={isControlsVisible ? 0 : -1}
+                tabIndex={!isPlaying || isControlsVisible ? 0 : -1}
               >
                 {isPlaying ? (
                   <Pause

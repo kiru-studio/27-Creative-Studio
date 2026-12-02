@@ -52,7 +52,7 @@
     "secondary": "Watch client reels",
     "posterLabel": "Thamira Restaurant / 10.1K views / 00:30",
     "posterSrc": "https://lh3.googleusercontent.com/d/1sMM0hLhf2ua9cC9KI_HhgGcKHxUrw6Vl=w1920",
-    "videoSrc": "https://drive.google.com/uc?export=download&id=1uhuvaEv4DZ-oeLKtIo10Jhewc0ky82xc",
+    "videoSrc": "/videos/hero-loop.mp4",
     "cameraReadout": {
       "resolution": "4K",
       "fps": "24fps",
@@ -387,8 +387,8 @@
         "education",
         "everything"
       ],
-      "posterSrc": "",
-      "videoSrc": "https://drive.google.com/uc?export=download&id=1zAjKAtnYReYBw4gLJaSiamQ538nNBagN"
+      "posterSrc": "/images/posters/thoorigai-poster.jpg",
+      "videoSrc": "/videos/thoorigai-case.mp4"
     }
   ],
   "packages": [

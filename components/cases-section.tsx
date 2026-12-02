@@ -459,7 +459,7 @@ export function CasePanel({
               src={getDriveEmbedUrl(item.videoSrc, true)!}
               title={`${item.client || "Case study"} — ${item.title}`}
             />
-          ) : item.videoSrc && !getDriveEmbedUrl(item.videoSrc) ? (
+          ) : item.videoSrc && isOpen && !getDriveEmbedUrl(item.videoSrc) ? (
             <VideoPlayer
               ref={videoRef}
               src={getMediaStreamUrl(item.videoSrc)}
@@ -467,7 +467,7 @@ export function CasePanel({
               autoPlay
               className="w-full h-full"
               objectFit="contain"
-              preload={isOpen ? "auto" : "none"}
+              preload="auto"
               onPlay={() => {
                 setIsPlaying(true);
                 setIsBuffering(false);

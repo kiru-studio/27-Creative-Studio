@@ -70,14 +70,6 @@ export function VideoWindow({
     return () => window.removeEventListener("mousemove", handleMouseMove);
   }, [canHover, shouldReduceMotion, mouseX, mouseY]);
 
-  // Keep video mute in sync
-  useEffect(() => {
-    if (videoRef.current) {
-      videoRef.current.muted = isMuted;
-    }
-  }, [isMuted]);
-
-  const clipPathStyle = heroConfig.clipPath || "polygon(14% 0%, 100% 0%, 86% 100%, 0% 100%)";
   const rawVideoSrc = siteContent.hero?.videoSrc || heroConfig.videoSrc || "";
   const rawPosterSrc =
     siteContent.hero?.posterSrc ||
@@ -86,6 +78,21 @@ export function VideoWindow({
     "";
   const isDriveVideo = Boolean(rawVideoSrc && getDriveEmbedUrl(rawVideoSrc));
   const resolvedPoster = resolveRenderImage(rawPosterSrc, 1280);
+
+  // Keep video mute in sync & ensure reliable autoplay for direct/CDN MP4 hero clips
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || isDriveVideo || !rawVideoSrc) return;
+    video.muted = isMuted;
+    if (video.paused && !shouldReduceMotion) {
+      void video.play().catch(() => {
+        video.muted = true;
+        void video.play().catch(() => {});
+      });
+    }
+  }, [isMuted, isDriveVideo, rawVideoSrc, shouldReduceMotion]);
+
+  const clipPathStyle = heroConfig.clipPath || "polygon(14% 0%, 100% 0%, 86% 100%, 0% 100%)";
 
   return (
     <motion.div
@@ -123,11 +130,11 @@ export function VideoWindow({
             ref={videoRef}
             src={getMediaStreamUrl(rawVideoSrc)}
             poster={resolvedPoster.src || undefined}
-            autoPlay
+            autoPlay={!shouldReduceMotion}
             loop
             muted={isMuted}
             playsInline
-            preload="metadata"
+            preload="auto"
             controlsList="nodownload nofullscreen noremoteplayback"
             disablePictureInPicture
             onContextMenu={(e) => e.preventDefault()}

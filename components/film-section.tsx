@@ -55,6 +55,7 @@ export const filmsData: FilmVideoItem[] = siteContent.films.map(
       "";
     const posterSrc =
       film.posterSrc ||
+      ((film.client || "").toLowerCase().includes("thoorig") ? matchingCase?.posterSrc : "") ||
       (videoSrc ? parseMediaUrl(videoSrc).posterSuggestionUrl : "");
 
     return {
@@ -253,14 +254,14 @@ export function MainPlayer({
           src={getDriveEmbedUrl(item.src, true)!}
           title={`${item.client} — ${item.title}`}
         />
-      ) : item.src && !getDriveEmbedUrl(item.src) ? (
+      ) : item.src && !getDriveEmbedUrl(item.src) && playing ? (
         <VideoPlayer
           src={item.src}
           poster={item.posterSrc}
           className="w-full h-full"
           objectFit="contain"
-          preload="none"
-          autoPlay={playing}
+          preload="auto"
+          autoPlay
           onPlay={() => !playing && onTogglePlay()}
           onPause={() => playing && onTogglePlay()}
         />
@@ -331,30 +332,36 @@ export function MainPlayer({
             </div>
           </div>
 
-          {/* Center Play / Pause Icon Button */}
+          {/* Center Play / Pause Button (only when item has playable video source) */}
           <div
             className={`absolute inset-0 flex items-center justify-center z-20 transition-opacity duration-300 ${
               !playing || isControlsVisible ? "opacity-100" : "opacity-0 pointer-events-none"
             }`}
           >
-            <button
-              type="button"
-              onClick={onTogglePlay}
-              className="p-3 text-[#C6FF3D] transition-all duration-200 cursor-pointer drop-shadow-[0_3px_14px_rgba(0,0,0,0.95)] hover:drop-shadow-[0_0_20px_rgba(198,255,61,0.7)] hover:scale-115 active:scale-90 filter outline-none"
-              aria-label={playing ? "Pause film" : "Play film"}
-            >
-              {playing ? (
-                <Pause
-                  className="w-11 h-11 sm:w-13 sm:h-13"
-                  style={{ color: "#C6FF3D", fill: "#C6FF3D" }}
-                />
-              ) : (
-                <Play
-                  className="w-11 h-11 sm:w-13 sm:h-13 ml-1"
-                  style={{ color: "#C6FF3D", fill: "#C6FF3D" }}
-                />
-              )}
-            </button>
+            {item.src ? (
+              <button
+                type="button"
+                onClick={onTogglePlay}
+                className="p-3 text-[#C6FF3D] transition-all duration-200 cursor-pointer drop-shadow-[0_3px_14px_rgba(0,0,0,0.95)] hover:drop-shadow-[0_0_20px_rgba(198,255,61,0.7)] hover:scale-115 active:scale-90 filter outline-none"
+                aria-label={playing ? "Pause film" : "Play film"}
+              >
+                {playing ? (
+                  <Pause
+                    className="w-11 h-11 sm:w-13 sm:h-13"
+                    style={{ color: "#C6FF3D", fill: "#C6FF3D" }}
+                  />
+                ) : (
+                  <Play
+                    className="w-11 h-11 sm:w-13 sm:h-13 ml-1"
+                    style={{ color: "#C6FF3D", fill: "#C6FF3D" }}
+                  />
+                )}
+              </button>
+            ) : (
+              <span className="px-3.5 py-1.5 rounded bg-black/75 border border-white/15 font-mono text-[11px] uppercase tracking-widest text-[#A9A7A0]">
+                FILM CUT PENDING // CHECK THOORIGAI OR HERO
+              </span>
+            )}
           </div>
 
           {/* Bottom HUD Bar: Play Button + Seek Bar + Mute & Fullscreen Icons */}
@@ -547,7 +554,9 @@ export function VideoCard({
 // 4. MAIN FILM SECTION COMPONENT
 export function FilmSection() {
   const [videos] = useState<FilmVideoItem[]>(filmsData);
-  const [activeId, setActiveId] = useState<string>(filmsData[0]?.id ?? "");
+  const [activeId, setActiveId] = useState<string>(
+    (filmsData.find((f) => Boolean(f.src)) ?? filmsData[0])?.id ?? "",
+  );
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [progress, setProgress] = useState(18);
   const [playing, setPlaying] = useState(false);
@@ -561,11 +570,12 @@ export function FilmSection() {
   const activeItem = videos.find((v) => v.id === activeId) ?? videos[0];
   const sideItems = videos.filter((v) => v.id !== activeId);
 
-  // Swap handler: clicks thumbnail to become main, resets scrubber and triggers re-lock pulse
+  // Swap handler: clicks thumbnail to become main, starts playback immediately if video exists
   const handleSwap = (clickedId: string) => {
+    const target = videos.find((v) => v.id === clickedId);
     setActiveId(clickedId);
     setProgress(0);
-    setPlaying(false);
+    setPlaying(Boolean(target?.src));
     setPulseKey(clickedId);
   };
 
