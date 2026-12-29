@@ -57,13 +57,18 @@ export async function generateMetadata({
       locale: "en_IN",
       type: "article",
       images: [
-        {
-          url: cs.posterSrc || "/images/og-preview.png",
-          width: 2400,
-          height: 1260,
-          alt: displayTitle,
-          type: "image/png",
-        },
+        cs.posterSrc
+          ? {
+              url: cs.posterSrc,
+              alt: displayTitle,
+            }
+          : {
+              url: "/images/og-preview.png",
+              width: 2400,
+              height: 1260,
+              alt: displayTitle,
+              type: "image/png",
+            },
       ],
     },
     twitter: {
@@ -128,6 +133,9 @@ export default async function CaseStudyDetailPage({
       "@type": "Article",
       headline: `${displayTitle} — Instagram Growth & Video Production Case Study`,
       description: cs.result || cs.goal,
+      image: [thumbUrl],
+      datePublished: cs.uploadDate || "2026-11-19T06:00:00+05:30",
+      dateModified: "2026-12-29T00:00:00Z",
       author: {
         "@id": `${siteUrl}/#organization`,
         "@type": ["LocalBusiness", "ProfessionalService"],
@@ -142,13 +150,26 @@ export default async function CaseStudyDetailPage({
   ];
 
   if (fullVideoUrl || driveEmbedUrl) {
+    const secs = cs.durationSeconds && cs.durationSeconds > 0 ? Math.round(cs.durationSeconds) : 0;
+    const mins = Math.floor(secs / 60);
+    const remSecs = secs % 60;
+    const isoDuration =
+      secs > 0
+        ? mins > 0 && remSecs > 0
+          ? `PT${mins}M${remSecs}S`
+          : mins > 0
+            ? `PT${mins}M`
+            : `PT${remSecs}S`
+        : undefined;
+
     graph.push({
       "@type": "VideoObject",
       name: `${cs.client} Campaign Film — 27 Creative Studio`,
       description: cs.shot || cs.result || cs.goal,
       thumbnailUrl: [thumbUrl],
       ...(driveEmbedUrl ? { embedUrl: driveEmbedUrl } : { contentUrl: fullVideoUrl }),
-      uploadDate: "2026-11-19T06:00:00+05:30",
+      ...(isoDuration ? { duration: isoDuration } : {}),
+      uploadDate: cs.uploadDate || "2026-11-19T06:00:00+05:30",
       publisher: {
         "@id": `${siteUrl}/#organization`,
       },

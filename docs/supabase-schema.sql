@@ -31,14 +31,21 @@ exception when duplicate_object then null; end $$;
 
 -- 3. PROFILES & RBAC TABLE
 create table if not exists public.profiles (
-  id uuid references auth.users on delete cascade primary key,
+  id uuid default uuid_generate_v4() primary key,
+  auth_user_id uuid references auth.users on delete set null,
   full_name text not null,
   role public.team_role not null default 'crew',
+  title text default 'Production Specialist',
   email text,
   phone text,
   avatar_url text,
+  status text default 'active',
   created_at timestamptz default now()
 );
+
+alter table public.profiles add column if not exists title text default 'Production Specialist';
+alter table public.profiles add column if not exists status text default 'active';
+alter table public.profiles add column if not exists auth_user_id uuid references auth.users on delete set null;
 
 -- 4. CLIENTS & LIVE SOCIAL INTELLIGENCE
 create table if not exists public.clients (
@@ -136,24 +143,24 @@ insert into public.clients (
   top_reel_views, total_posts, google_rating, google_reviews_count, total_revenue
 ) values 
 (
-  'Thamira Restaurant', 'restaurant', 'Chef & Operations', '+91 83004 78244', '@thamira_restaurant',
-  'https://maps.google.com/?q=Polpettai,+Thoothukudi', 10100, 1650, 6.1,
+  'Thamira Restaurant', 'restaurant', 'Chef & Operations', '+91 83004 78244', '@thamira_restaurant_thoothukudi',
+  'https://maps.google.com/?q=Polpettai,+Thoothukudi', 2300, 399, 5.8,
   '10.1K views', 150, 4.5, 150, 45000
 ),
 (
-  'MM Cars', 'showroom', 'Showroom Manager', '+91 83004 78244', '@mmcars_tuticorin',
-  'https://maps.google.com/?q=Thoothukudi+High+Way', 4850, 1200, 4.0,
-  '13.6K views', 96, 4.7, 85, 60000
+  'MM Cars', 'showroom', 'Showroom Manager', '+91 83004 78244', '@mm_pre_owned_cars',
+  'https://maps.google.com/?q=Manikam+Mahal,+Thoothukudi', 1835, 299, 6.1,
+  '13.6K views', 96, 4.0, 25, 60000
 ),
 (
-  'Surya Mobiles', 'retail', 'Store Director', '+91 83004 78244', '@suryamobiles_authoor',
-  'https://maps.google.com/?q=Authoor,+Thoothukudi', 1059, 0, 10.5,
-  '18.2K views', 191, 4.6, 110, 35000
+  'Surya Mobiles & Appliances', 'retail', 'Store Director', '+91 83004 78244', '@surya_mobiles_appliances',
+  'https://maps.google.com/?q=Authoor,+Thoothukudi', 1923, 559, 3.4,
+  '18.2K views', 191, 4.8, 110, 35000
 ),
 (
-  'ThoorigAI Infotech', 'education', 'Summit Lead', '+91 83004 78244', '@thoorigai_infotech',
-  'https://maps.google.com/?q=Thoothukudi', 3200, 800, 4.0,
-  '9.16K views', 136, 4.8, 45, 30000
+  'ThoorigAI Infotech', 'education', 'Summit Lead', '+91 83004 78244', '@thoorig.ai',
+  'https://maps.google.com/?q=Ettayapuram+Road,+Thoothukudi', 1269, 800, 1.6,
+  '9,160 views', 136, 5.0, 45, 30000
 ) on conflict do nothing;
 
 -- Initial Inquiries

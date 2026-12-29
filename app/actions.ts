@@ -1,6 +1,7 @@
 'use server'
 
 import { z } from 'zod'
+import { createInquiry } from '@/lib/studio-db'
 
 const briefSchema = z.object({
   name: z.string().trim().min(2, 'Please add your name.'),
@@ -17,7 +18,23 @@ export type BriefState = { success: boolean; message?: string; errors?: Record<s
 export async function submitBrief(_: BriefState, formData: FormData): Promise<BriefState> {
   const parsed = briefSchema.safeParse(Object.fromEntries(formData.entries()))
   if (!parsed.success) return { success: false, errors: parsed.error.flatten().fieldErrors }
-  // TODO: Add real email delivery and CRM notification here.
+
+  const data = parsed.data
+  await createInquiry({
+    client_name: data.name,
+    contact: data.phone,
+    business_type: data.businessType,
+    deliverables: data.needs
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    story: data.message || data.needs,
+    deal_value: 20000,
+    source: 'web_brief',
+    notes: `Preferred date: ${data.preferredDate}`,
+    status: 'new',
+  })
+
   return { success: true, message: 'Thanks — your brief is in. We will be in touch shortly.' }
 }
 

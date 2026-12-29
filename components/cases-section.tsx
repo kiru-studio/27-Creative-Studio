@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import {
   AnimatePresence,
   animate,
@@ -1084,6 +1085,20 @@ export function CasesSection() {
               />
             );
           })}
+        </div>
+
+        {/* Always-visible crawlable archive link */}
+        <div className="mt-8 pt-5 border-t border-[var(--line)]/60 flex flex-wrap items-center justify-between gap-4">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            {caseStudiesData.length} documented client campaigns
+          </span>
+          <Link
+            href="/work"
+            className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-[var(--paper)] hover:text-[var(--industry)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--industry)] rounded px-1 py-0.5"
+          >
+            <span>View all case studies &amp; metrics</span>
+            <ArrowUpRight className="w-3.5 h-3.5 text-[var(--industry)]" aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </section>

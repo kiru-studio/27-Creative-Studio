@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import {
   useActionState,
   useCallback,
@@ -384,13 +385,15 @@ function FooterSection() {
         <p>© {currentYear} 27 Creative Studio. All rights reserved.</p>
         <p className="footer-legal">
           Explore{" "}
-          <a href="/services">Services</a>
+          <Link href="/services">Services</Link>
           {" · "}
-          <a href="/work">Case Studies</a>
+          <Link href="/services/instagram-reels-thoothukudi">Thoothukudi Reels</Link>
           {" · "}
-          <a href="/terms">Terms of Service</a>
+          <Link href="/work">Case Studies</Link>
           {" · "}
-          <a href="/privacy">Privacy Policy</a>
+          <Link href="/terms">Terms of Service</Link>
+          {" · "}
+          <Link href="/privacy">Privacy Policy</Link>
         </p>
       </div>
     </footer>

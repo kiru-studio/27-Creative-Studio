@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import {
   getClients,
   getInquiries,
@@ -29,6 +30,86 @@ const POST_PERMISSIONS: Record<string, AdminPermissionKey> = {
   shoot: "canManageShoots",
   team_member: "canManageTeam",
 };
+
+const createBodySchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("inquiry"),
+    data: z.object({
+      client_name: z.string().trim().min(1).max(120),
+      contact: z.string().trim().min(3).max(160),
+      business_name: z.string().trim().max(160).optional(),
+      business_type: z.string().trim().max(60).optional(),
+      deliverables: z.array(z.string().trim().max(100)).max(20).optional(),
+      story: z.string().trim().max(2000).optional(),
+      deal_value: z.coerce.number().min(0).max(100_000_000).optional(),
+      source: z.string().trim().max(60).optional(),
+      assigned_to: z.string().trim().max(120).optional(),
+      notes: z.string().trim().max(4000).optional(),
+      status: z
+        .enum([
+          "new",
+          "contacted",
+          "call_scheduled",
+          "shoot_booked",
+          "in_production",
+          "in_edit",
+          "delivered",
+          "lost",
+        ])
+        .optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal("client"),
+    data: z.object({
+      brand_name: z.string().trim().min(1).max(120),
+      business_type: z.string().trim().max(60).optional(),
+      primary_contact: z.string().trim().max(120).optional(),
+      phone: z.string().trim().max(40).optional(),
+      email: z.string().trim().max(160).optional(),
+      instagram_handle: z.string().trim().max(100).optional(),
+      google_maps_url: z.string().trim().max(500).optional(),
+      live_followers: z.coerce.number().int().min(0).max(100_000_000).optional(),
+      follower_start: z.coerce.number().int().min(0).max(100_000_000).optional(),
+      growth_multiplier: z.coerce.number().min(0).max(10_000).optional(),
+      top_reel_views: z.string().trim().max(60).optional(),
+      total_posts: z.coerce.number().int().min(0).max(1_000_000).optional(),
+      google_rating: z.coerce.number().min(0).max(5).optional(),
+      google_reviews_count: z.coerce.number().int().min(0).max(1_000_000).optional(),
+      total_revenue: z.coerce.number().min(0).max(100_000_000).optional(),
+      status: z.enum(["active", "paused", "archived"]).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal("shoot"),
+    data: z.object({
+      client_name: z.string().trim().min(1).max(120),
+      inquiry_id: z.string().trim().max(128).optional(),
+      shoot_date: z.string().trim().min(4).max(32).optional(),
+      call_time: z.string().trim().max(32).optional(),
+      location_address: z.string().trim().max(300).optional(),
+      google_maps_link: z.string().trim().max(500).optional(),
+      assigned_crew: z.array(z.string().trim().max(100)).max(20).optional(),
+      gear_checklist: z.array(z.string().trim().max(120)).max(40).optional(),
+      deliverable_reels: z.coerce.number().int().min(0).max(500).optional(),
+      deliverable_films: z.coerce.number().int().min(0).max(100).optional(),
+      status: z.enum(["scheduled", "shooting", "in_edit", "review", "delivered"]).optional(),
+      notes: z.string().trim().max(2000).optional(),
+    }),
+  }),
+  z.object({
+    type: z.literal("team_member"),
+    data: z.object({
+      name: z.string().trim().min(1).max(120),
+      email: z.string().trim().max(160).optional(),
+      phone: z.string().trim().max(40).optional(),
+      role: z.enum(["principal", "producer", "crew", "editor", "client"]).optional(),
+      title: z.string().trim().max(120).optional(),
+      avatar: z.string().trim().max(500).optional(),
+      status: z.enum(["active", "invited", "inactive"]).optional(),
+    }),
+  }),
+]);
 
 function matchesClientMember(member: TeamMember, record: { email?: string; brand_name?: string; client_name?: string }) {
   const memberEmail = member.email?.trim().toLowerCase();
@@ -141,37 +222,53 @@ export async function POST(request: Request) {
   const sessionAuth = await requireAdminPermission(request);
   if (!sessionAuth.ok) return sessionAuth.response;
 
-  let body: { type?: string; data?: Record<string, unknown> };
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
   }
 
-  const requiredPerm = body.type ? POST_PERMISSIONS[body.type] : undefined;
-  if (!requiredPerm) {
-    return NextResponse.json({ error: "Invalid type" }, { status: 400 });
+  const parsed = createBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid create payload", details: parsed.error.flatten().fieldErrors },
+      { status: 400 },
+    );
   }
 
+  const body = parsed.data;
+  const requiredPerm = POST_PERMISSIONS[body.type];
   const auth = await requireAdminPermission(request, requiredPerm);
   if (!auth.ok) return auth.response;
 
   try {
-    const data = body.data || {};
     if (body.type === "inquiry") {
-      const created = await createInquiry(data as unknown as Parameters<typeof createInquiry>[0]);
+      const created = await createInquiry({
+        client_name: body.data.client_name,
+        contact: body.data.contact,
+        business_name: body.data.business_name,
+        business_type: body.data.business_type,
+        deliverables: body.data.deliverables || [],
+        story: body.data.story || "",
+        deal_value: body.data.deal_value ?? 20000,
+        source: body.data.source || "manual",
+        assigned_to: body.data.assigned_to,
+        notes: body.data.notes,
+        status: body.data.status || "new",
+      });
       return NextResponse.json({ success: true, item: created });
     }
     if (body.type === "client") {
-      const created = await createClient(data as unknown as Parameters<typeof createClient>[0]);
+      const created = await createClient(body.data);
       return NextResponse.json({ success: true, item: created });
     }
     if (body.type === "shoot") {
-      const created = await createShoot(data as unknown as Parameters<typeof createShoot>[0]);
+      const created = await createShoot(body.data);
       return NextResponse.json({ success: true, item: created });
     }
     if (body.type === "team_member") {
-      const created = await createTeamMember(data as unknown as Parameters<typeof createTeamMember>[0]);
+      const created = await createTeamMember(body.data);
       return NextResponse.json({ success: true, item: created });
     }
 

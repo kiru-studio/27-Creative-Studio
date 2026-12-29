@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState, useMemo, useEffect } from "react";
+import Link from "next/link";
 import { motion, useInView, AnimatePresence } from "framer-motion";
 import { Check, Minus, SlidersHorizontal, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import { useHydratedReducedMotion } from "@/lib/use-hydrated-reduced-motion";
@@ -646,6 +647,30 @@ export function PackagesSection({
                   </table>
             </div>
           </motion.div>
+        </div>
+
+        <div className="mt-8 pt-5 border-t border-[var(--line)]/60 flex flex-wrap items-center justify-between gap-4">
+          <span className="font-mono text-[11px] uppercase tracking-wider text-[var(--muted)]">
+            Need location-specific production specs?
+          </span>
+          <div className="flex flex-wrap items-center gap-4 font-mono text-xs uppercase tracking-wider">
+            <Link
+              href="/services/instagram-reels-thoothukudi"
+              className="text-[var(--muted)] hover:text-[#C6FF3D] transition-colors"
+            >
+              Thoothukudi Reels
+            </Link>
+            <span className="text-[var(--line)]" aria-hidden="true">
+              /
+            </span>
+            <Link
+              href="/services"
+              className="inline-flex items-center gap-1.5 text-[var(--paper)] hover:text-[#C6FF3D] transition-colors"
+            >
+              <span>All Services &amp; Regional Coverage</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#C6FF3D]" aria-hidden="true" />
+            </Link>
+          </div>
         </div>
       </div>
     </section>

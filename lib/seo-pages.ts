@@ -221,6 +221,8 @@ export interface CaseStudySlugItem {
   result?: string;
   posterSrc?: string;
   videoSrc?: string;
+  durationSeconds?: number;
+  uploadDate?: string;
 }
 
 export function getCaseStudyPages(): CaseStudySlugItem[] {
@@ -250,6 +252,8 @@ export function getCaseStudyPages(): CaseStudySlugItem[] {
       result: cs.result,
       posterSrc: cs.posterSrc,
       videoSrc: cs.videoSrc,
+      durationSeconds: cs.durationSeconds,
+      uploadDate: cs.uploadDate,
     };
   });
 }

@@ -29,7 +29,6 @@ export async function GET(request: Request) {
   const clientId = process.env.GOOGLE_CLIENT_ID!.trim();
   const redirectUri = `${baseUrl}/api/admin/auth/google/callback`;
 
-  // Create redirect response so we can attach the CSRF state cookie & returnTo target
   const targetUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   targetUrl.searchParams.set("client_id", clientId);
   targetUrl.searchParams.set("redirect_uri", redirectUri);
@@ -37,12 +36,14 @@ export async function GET(request: Request) {
   targetUrl.searchParams.set("scope", "openid email profile");
   targetUrl.searchParams.set("prompt", "select_account");
 
-  const response = NextResponse.redirect(targetUrl.toString());
-  const state = generateOAuthState(response, returnTo, request);
+  // Attach state cookies to a temporary container, then transfer Set-Cookie onto the final redirect
+  const cookieCarrier = new NextResponse(null, { status: 204 });
+  const state = generateOAuthState(cookieCarrier, returnTo, request);
   targetUrl.searchParams.set("state", state);
 
-  // Re-target with state attached
-  return NextResponse.redirect(targetUrl.toString(), {
-    headers: response.headers,
-  });
+  const redirectResponse = NextResponse.redirect(targetUrl.toString());
+  for (const cookie of cookieCarrier.cookies.getAll()) {
+    redirectResponse.cookies.set(cookie);
+  }
+  return redirectResponse;
 }

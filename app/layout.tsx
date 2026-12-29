@@ -88,27 +88,32 @@ export const metadata: Metadata = {
     locale: 'en_IN',
     type: 'website',
     images: [
-      {
-        url: '/images/og-preview.png',
-        width: 2400,
-        height: 1260,
-        alt: siteContent.seo.ogTitle,
-        type: 'image/png',
-      },
+      siteContent.seo.ogImage && siteContent.seo.ogImage !== '/images/og-preview.png'
+        ? {
+            url: siteContent.seo.ogImage,
+            alt: siteContent.seo.ogTitle,
+          }
+        : {
+            url: '/images/og-preview.png',
+            width: 2400,
+            height: 1260,
+            alt: siteContent.seo.ogTitle,
+            type: 'image/png',
+          },
     ],
   },
   twitter: {
     card: siteContent.seo.twitterCard,
     title: siteContent.seo.twitterTitle,
     description: siteContent.seo.twitterDescription,
-    images: ['/images/og-preview.png'],
+    images: [siteContent.seo.twitterImage || siteContent.seo.ogImage || '/images/og-preview.png'],
   },
   robots: {
-    index: true,
-    follow: true,
+    index: !siteContent.seo.robots?.toLowerCase().includes('noindex'),
+    follow: !siteContent.seo.robots?.toLowerCase().includes('nofollow'),
     googleBot: {
-      index: true,
-      follow: true,
+      index: !siteContent.seo.robots?.toLowerCase().includes('noindex'),
+      follow: !siteContent.seo.robots?.toLowerCase().includes('nofollow'),
       'max-video-preview': -1,
       'max-image-preview': 'large',
       'max-snippet': -1,
@@ -117,7 +122,7 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       {
-        url: '/favicon.ico',
+        url: siteContent.seo.favicon || '/favicon.ico',
         sizes: '32x32',
       },
       {
@@ -130,7 +135,7 @@ export const metadata: Metadata = {
       },
     ],
     apple: '/apple-icon.png',
-    shortcut: '/favicon.ico',
+    shortcut: siteContent.seo.favicon || '/favicon.ico',
   },
   verification: {
     google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || 'google45f4cf06452d5046',
@@ -156,7 +161,8 @@ export default function RootLayout({
         {children}
         <CookieBanner />
         <AnalyticsTracker />
-        {process.env.NODE_ENV === 'production' && <Analytics />}
+        {process.env.NODE_ENV === 'production' &&
+          Boolean(process.env.VERCEL || process.env.NEXT_PUBLIC_VERCEL_ENV) && <Analytics />}
       </body>
     </html>
   )

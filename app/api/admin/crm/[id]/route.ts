@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import {
   updateInquiryStatus,
   deleteInquiry,
@@ -29,7 +30,81 @@ const PATCH_PERMISSIONS: Record<string, AdminPermissionKey> = {
   team_member: "canManageTeam",
 };
 
-const VALID_ROLES = new Set<TeamRole>(["principal", "producer", "crew", "editor", "client"]);
+const INQUIRY_STATUSES = [
+  "new",
+  "contacted",
+  "call_scheduled",
+  "shoot_booked",
+  "in_production",
+  "in_edit",
+  "delivered",
+  "lost",
+] as const;
+
+const SHOOT_STATUSES = [
+  "scheduled",
+  "shooting",
+  "in_edit",
+  "review",
+  "delivered",
+] as const;
+
+const TEAM_ROLES = [
+  "principal",
+  "producer",
+  "crew",
+  "editor",
+  "client",
+] as const;
+
+const clientPatchSchema = z
+  .object({
+    brand_name: z.string().trim().min(1).max(120).optional(),
+    business_type: z.string().trim().min(1).max(60).optional(),
+    primary_contact: z.string().trim().max(120).optional(),
+    phone: z.string().trim().max(40).optional(),
+    email: z.string().trim().max(160).optional(),
+    instagram_handle: z.string().trim().max(100).optional(),
+    google_maps_url: z.string().trim().max(500).optional(),
+    live_followers: z.coerce.number().int().min(0).max(100_000_000).optional(),
+    follower_start: z.coerce.number().int().min(0).max(100_000_000).optional(),
+    growth_multiplier: z.coerce.number().min(0).max(10_000).optional(),
+    top_reel_views: z.string().trim().max(60).optional(),
+    total_posts: z.coerce.number().int().min(0).max(1_000_000).optional(),
+    google_rating: z.coerce.number().min(0).max(5).optional(),
+    google_reviews_count: z.coerce.number().int().min(0).max(1_000_000).optional(),
+    total_revenue: z.coerce.number().min(0).max(100_000_000).optional(),
+    status: z.enum(["active", "paused", "archived"]).optional(),
+  })
+  .strict();
+
+const patchBodySchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("inquiry"),
+    status: z.enum(INQUIRY_STATUSES),
+    notes: z.string().max(4000).optional(),
+  }),
+  z.object({
+    type: z.literal("client"),
+    patch: clientPatchSchema,
+  }),
+  z.object({
+    type: z.literal("sync_socials"),
+  }),
+  z.object({
+    type: z.literal("shoot"),
+    status: z.enum(SHOOT_STATUSES),
+  }),
+  z.object({
+    type: z.literal("shoot_gear"),
+    gearItem: z.string().trim().min(1).max(160),
+  }),
+  z.object({
+    type: z.literal("team_member"),
+    role: z.enum(TEAM_ROLES),
+    title: z.string().trim().min(1).max(120).optional(),
+  }),
+]);
 
 export async function PATCH(
   request: Request,
@@ -43,74 +118,73 @@ export async function PATCH(
   const sessionAuth = await requireAdminPermission(request);
   if (!sessionAuth.ok) return sessionAuth.response;
 
-  let body: {
-    type?: string;
-    status?: string;
-    notes?: string;
-    patch?: Record<string, unknown>;
-    gearItem?: string;
-    role?: string;
-    title?: string;
-  };
+  let rawBody: unknown;
   try {
-    body = await request.json();
+    rawBody = await request.json();
   } catch {
     return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
   }
 
-  const requiredPerm = body.type ? PATCH_PERMISSIONS[body.type] : undefined;
-  if (!requiredPerm) {
-    return NextResponse.json({ error: "Invalid type" }, { status: 400 });
+  const parsed = patchBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid update payload", details: parsed.error.flatten().fieldErrors },
+      { status: 400 },
+    );
   }
 
+  const body = parsed.data;
+  const requiredPerm = PATCH_PERMISSIONS[body.type];
   const auth = await requireAdminPermission(request, requiredPerm);
   if (!auth.ok) return auth.response;
 
   try {
     const { id } = await context.params;
-    const { type, status, notes, patch, gearItem, role, title } = body;
+    if (!id || id.length > 128) {
+      return NextResponse.json({ error: "Invalid record id" }, { status: 400 });
+    }
 
-    if (type === "inquiry") {
-      const updated = await updateInquiryStatus(id, status as InquiryStatus, notes);
+    if (body.type === "inquiry") {
+      const updated = await updateInquiryStatus(id, body.status as InquiryStatus, body.notes);
       if (!updated) return NextResponse.json({ error: "Record not found" }, { status: 404 });
       return NextResponse.json({ success: true, item: updated });
     }
 
-    if (type === "client") {
-      const updated = await updateClient(id, patch || {});
+    if (body.type === "client") {
+      if (Object.keys(body.patch).length === 0) {
+        return NextResponse.json({ error: "Empty patch payload" }, { status: 400 });
+      }
+      const updated = await updateClient(id, body.patch);
       if (!updated) return NextResponse.json({ error: "Record not found" }, { status: 404 });
       return NextResponse.json({ success: true, item: updated });
     }
 
-    if (type === "sync_socials") {
+    if (body.type === "sync_socials") {
       const updated = await syncClientSocials(id);
       if (!updated) return NextResponse.json({ error: "Record not found" }, { status: 404 });
       return NextResponse.json({ success: true, item: updated });
     }
 
-    if (type === "shoot") {
-      const updated = await updateShootStatus(id, status as ShootStatus);
+    if (body.type === "shoot") {
+      const updated = await updateShootStatus(id, body.status as ShootStatus);
       if (!updated) return NextResponse.json({ error: "Record not found" }, { status: 404 });
       return NextResponse.json({ success: true, item: updated });
     }
 
-    if (type === "shoot_gear") {
-      const updated = await toggleShootGear(id, gearItem || "");
+    if (body.type === "shoot_gear") {
+      const updated = await toggleShootGear(id, body.gearItem);
       if (!updated) return NextResponse.json({ error: "Record not found" }, { status: 404 });
       return NextResponse.json({ success: true, item: updated });
     }
 
-    if (type === "team_member") {
-      if (!role || !VALID_ROLES.has(role as TeamRole)) {
-        return NextResponse.json({ error: "Invalid role value" }, { status: 400 });
-      }
-      if (id === auth.member.id && role !== auth.member.role) {
+    if (body.type === "team_member") {
+      if (id === auth.member.id && body.role !== auth.member.role) {
         return NextResponse.json(
           { error: "Cannot downgrade or alter your own active session role." },
           { status: 400 },
         );
       }
-      const updated = await updateTeamMemberRole(id, role as TeamRole, title);
+      const updated = await updateTeamMemberRole(id, body.role as TeamRole, body.title);
       if (!updated) return NextResponse.json({ error: "Record not found" }, { status: 404 });
       return NextResponse.json({ success: true, item: updated });
     }
@@ -134,6 +208,9 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  if (!id || id.length > 128) {
+    return NextResponse.json({ error: "Invalid record id" }, { status: 400 });
+  }
   const url = new URL(request.url);
   const type = url.searchParams.get("type");
 

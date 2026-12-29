@@ -4,7 +4,7 @@ import { siteConfig } from "@/data/siteConfig";
 import { createInquiry } from "@/lib/studio-db";
 import { formatTimeOnSite } from "@/lib/site-entrance";
 
-// In-memory rate limiting: IP -> timestamps
+// In-memory rate limiting: IP -> timestamps (with bounded cleanup)
 const rateLimitMap = new Map<string, number[]>();
 
 function checkRateLimit(ip: string): boolean {
@@ -12,6 +12,14 @@ function checkRateLimit(ip: string): boolean {
   const windowMs = 10 * 60 * 1000; // 10 minutes
   const isLocal = ip === "127.0.0.1" || ip === "::1" || ip === "localhost";
   const maxRequests = isLocal ? 50 : 10;
+
+  if (rateLimitMap.size > 500) {
+    for (const [key, times] of rateLimitMap.entries()) {
+      const fresh = times.filter((t) => now - t < windowMs);
+      if (fresh.length === 0) rateLimitMap.delete(key);
+      else rateLimitMap.set(key, fresh);
+    }
+  }
 
   const timestamps = (rateLimitMap.get(ip) || []).filter(
     (t) => now - t < windowMs
@@ -40,6 +48,7 @@ const contactSchema = z.object({
       },
       { message: "Please enter a valid phone number or email address." }
     ),
+  selectedPackage: z.string().trim().max(120).optional(),
   businessName: z.string().trim().optional(),
   businessType: z.string().trim().optional(),
   customBusinessType: z.string().trim().optional(),
@@ -61,7 +70,7 @@ const contactSchema = z.object({
 export async function POST(req: NextRequest) {
   try {
     const ip =
-      req.headers.get("x-forwarded-for")?.split(",")[0] ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       req.headers.get("x-real-ip") ||
       "127.0.0.1";
 
@@ -127,6 +136,7 @@ export async function POST(req: NextRequest) {
       ``,
       `DIRECTOR (Name): ${data.name}`,
       `CAMERA (Contact): ${data.phone}`,
+      ...(data.selectedPackage ? [`TIER (Package): ${data.selectedPackage}`] : []),
       `SCENE (Business): ${data.businessName || "N/A"}${resolvedBusiness ? ` (${resolvedBusiness})` : ""}`,
       `ROLL (Deliverables): ${data.needs.join(", ")}`,
       `DATE (Timeline): ${data.preferredDate || data.dateShortcut || "Flexible"}`,
@@ -148,7 +158,7 @@ export async function POST(req: NextRequest) {
         story: data.story,
         deal_value: 20000,
         source: "web_brief",
-        notes: `Submitted via website brief form.${durationLabel ? ` Time on site: ${durationLabel}.` : ""} Timeline preference: ${data.preferredDate || data.dateShortcut || "Flexible"}.`,
+        notes: `Submitted via website brief form.${data.selectedPackage ? ` Package: ${data.selectedPackage}.` : ""}${durationLabel ? ` Time on site: ${durationLabel}.` : ""} Timeline preference: ${data.preferredDate || data.dateShortcut || "Flexible"}.`,
         status: "new",
       });
     } catch (dbErr) {

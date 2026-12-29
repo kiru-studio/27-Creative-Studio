@@ -122,6 +122,12 @@ function writeLocalStore(data: {
   shoots: ShootRecord[];
   team_members?: TeamMember[];
 }) {
+  if (process.env.VERCEL === "1" && !isSupabaseConfigured) {
+    console.warn(
+      "[STUDIO_DB_EPHEMERAL] Supabase is not configured on Vercel; local JSON store changes are ephemeral.",
+    );
+    return;
+  }
   try {
     const p = getLocalStorePath();
     fs.writeFileSync(p, JSON.stringify(data, null, 2), "utf-8");
@@ -588,7 +594,20 @@ export async function syncClientSocials(clientId: string): Promise<ClientRecord 
         .select("*")
         .eq("id", clientId)
         .single();
-      if (!error && data) return data as ClientRecord;
+      if (!error && data) {
+        const rec = data as ClientRecord;
+        if (rec.follower_start > 0 && rec.live_followers > 0) {
+          const multiplier = Number((rec.live_followers / rec.follower_start).toFixed(1));
+          const { data: updated } = await supabase
+            .from("clients")
+            .update({ growth_multiplier: multiplier })
+            .eq("id", clientId)
+            .select()
+            .single();
+          if (updated) return updated as ClientRecord;
+        }
+        return rec;
+      }
     } catch {}
   }
 
@@ -618,9 +637,9 @@ export async function getTeamMembers(): Promise<TeamMember[]> {
           email: p.email || "",
           phone: p.phone || "",
           role: p.role as TeamRole,
-          title: p.title || `${p.role.toUpperCase()} // Team`,
+          title: p.title || `${String(p.role || "crew").toUpperCase()} // Team`,
           avatar: p.avatar_url || "",
-          status: "active",
+          status: p.status === "inactive" || p.status === "invited" ? p.status : "active",
           assigned_leads_count: 0,
           assigned_shoots_count: 0,
           joined_at: p.created_at || new Date().toISOString(),
@@ -661,14 +680,19 @@ export async function createTeamMember(
             phone: newMember.phone,
             role: newMember.role,
             title: newMember.title,
+            status: newMember.status,
           },
         ])
         .select()
         .single();
       if (!error && data?.id) {
         newMember.id = data.id;
+        return newMember;
       }
-    } catch {}
+      if (error) console.error("[SUPABASE_PROFILE_INSERT_ERROR]", error);
+    } catch (err) {
+      console.error("[SUPABASE_PROFILE_INSERT_EXC]", err);
+    }
   }
 
   store.team_members.push(newMember);
@@ -681,14 +705,6 @@ export async function updateTeamMemberRole(
   role: TeamRole,
   title?: string
 ): Promise<TeamMember | null> {
-  const store = readLocalStore();
-  const idx = store.team_members.findIndex((m) => m.id === id);
-  if (idx !== -1) {
-    store.team_members[idx].role = role;
-    if (title) store.team_members[idx].title = title;
-    writeLocalStore(store);
-  }
-
   const supabase = getSupabase();
   if (supabase) {
     try {
@@ -698,7 +714,7 @@ export async function updateTeamMemberRole(
         .eq("id", id)
         .select()
         .single();
-      if (!error && data && idx === -1) {
+      if (!error && data) {
         return {
           id: data.id,
           name: data.full_name || "Team Member",
@@ -706,7 +722,7 @@ export async function updateTeamMemberRole(
           phone: data.phone || "",
           role: data.role as TeamRole,
           title: data.title || "",
-          status: "active",
+          status: data.status === "inactive" || data.status === "invited" ? data.status : "active",
           assigned_leads_count: 0,
           assigned_shoots_count: 0,
           joined_at: data.created_at || new Date().toISOString(),
@@ -715,7 +731,15 @@ export async function updateTeamMemberRole(
     } catch {}
   }
 
-  return idx !== -1 ? store.team_members[idx] : null;
+  const store = readLocalStore();
+  const idx = store.team_members.findIndex((m) => m.id === id);
+  if (idx !== -1) {
+    store.team_members[idx].role = role;
+    if (title) store.team_members[idx].title = title;
+    writeLocalStore(store);
+    return store.team_members[idx];
+  }
+  return null;
 }
 
 export async function deleteTeamMember(id: string): Promise<boolean> {

@@ -226,6 +226,9 @@ export function ContactForm({
       const payload = {
         name,
         phone,
+        selectedPackage: selectedPackage
+          ? `${selectedPackage.tierNumber} — ${selectedPackage.name}`
+          : undefined,
         needs,
         story,
         website,

@@ -1,16 +1,39 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Script from "next/script";
 import { recordSiteEntrance } from "@/lib/site-entrance";
+
+const CONSENT_STORAGE_KEY = "27studio_cookie_consent";
 
 export function AnalyticsTracker() {
   const gaId = process.env.NEXT_PUBLIC_GA_ID;
   const metaPixelId = process.env.NEXT_PUBLIC_META_PIXEL_ID;
+  const [hasConsent, setHasConsent] = useState(false);
 
   useEffect(() => {
     recordSiteEntrance();
+
+    const syncConsent = () => {
+      try {
+        setHasConsent(window.localStorage.getItem(CONSENT_STORAGE_KEY) === "accepted");
+      } catch {
+        setHasConsent(false);
+      }
+    };
+
+    syncConsent();
+    window.addEventListener("cookie-consent-updated", syncConsent);
+    window.addEventListener("storage", syncConsent);
+    return () => {
+      window.removeEventListener("cookie-consent-updated", syncConsent);
+      window.removeEventListener("storage", syncConsent);
+    };
   }, []);
+
+  if (!hasConsent) {
+    return null;
+  }
 
   return (
     <>
@@ -18,7 +41,7 @@ export function AnalyticsTracker() {
       {gaId && (
         <>
           <Script
-            src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
+            src={`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaId)}`}
             strategy="afterInteractive"
           />
           <Script id="google-analytics" strategy="afterInteractive">
@@ -26,7 +49,7 @@ export function AnalyticsTracker() {
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
-              gtag('config', '${gaId}', {
+              gtag('config', ${JSON.stringify(gaId)}, {
                 page_path: window.location.pathname,
               });
             `}
@@ -46,7 +69,7 @@ export function AnalyticsTracker() {
             t.src=v;s=b.getElementsByTagName(e)[0];
             s.parentNode.insertBefore(t,s)}(window, document,'script',
             'https://connect.facebook.net/en_US/fbevents.js');
-            fbq('init', '${metaPixelId}');
+            fbq('init', ${JSON.stringify(metaPixelId)});
             fbq('track', 'PageView');
           `}
         </Script>

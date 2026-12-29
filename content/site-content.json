@@ -53,6 +53,8 @@
     "posterLabel": "Thamira Restaurant / 10.1K views / 00:30",
     "posterSrc": "https://lh3.googleusercontent.com/d/1sMM0hLhf2ua9cC9KI_HhgGcKHxUrw6Vl=w1920",
     "videoSrc": "/videos/hero-loop.mp4",
+    "durationSeconds": 13,
+    "uploadDate": "2026-12-02T08:51:39+05:30",
     "cameraReadout": {
       "resolution": "4K",
       "fps": "24fps",
@@ -107,15 +109,17 @@
       "title": "Chef Fun Reels & Food Close-ups",
       "type": "Restaurant reel",
       "label": "REEL / THAMIRA",
-      "meta": "10.1K view",
+      "meta": "10.1K views",
       "client": "Thamira Restaurant",
       "delivered": "150 posts",
       "industries": [
         "everything",
         "restaurants"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-thamira-food.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1xqjkUxxcIQ8ZrIONbFAiOLiGBlTm-0W3",
+      "durationSeconds": 40,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Showroom Showcase & Customer Delivery",
@@ -128,8 +132,10 @@
         "everything",
         "showrooms"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-mmcars-showroom.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1cRfmHJ9RzmHjUTU9FTe_AcScLfjq1-Vs",
+      "durationSeconds": 19,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Festival Offers & Delivery Celebrations",
@@ -142,8 +148,10 @@
         "everything",
         "showrooms"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-surya-delivery.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=11TdwOuwKaf6AHfYsru0vbKq2wVZZD-81",
+      "durationSeconds": 42,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "AICCI National Startup Summit Stall C16",
@@ -156,8 +164,10 @@
         "everything",
         "education"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-thoorigai-summit.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1m9AS3-zSixTe9Z7wtNzHeez8qXiTc0QI",
+      "durationSeconds": 57,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Authoor Branch 2nd ID Launch",
@@ -170,8 +180,10 @@
         "everything",
         "showrooms"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-surya-branch2.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=11uK4ccQAfP4f46GbOoqESh6wB31eRQ7V",
+      "durationSeconds": 24,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Dining Ambience & Kitchen Experience",
@@ -184,8 +196,10 @@
         "everything",
         "restaurants"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-thamira-ambience.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=15mFmFAgaLluUcCJyLtC84IfJDFh8BMEe",
+      "durationSeconds": 21,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Owner Branding & Car Verification",
@@ -198,8 +212,10 @@
         "everything",
         "showrooms"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-mmcars-owner.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1cC5f_dtr5Axln2KP9r0zaxxMvSbbauXC",
+      "durationSeconds": 65,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Prompt Engineering & Student Feedback",
@@ -212,8 +228,10 @@
         "everything",
         "education"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/reel-thoorigai-tips.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1WTDo5v5JS1_LnLNHVkw9Ixk8DfmxT3E7",
+      "durationSeconds": 62,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     }
   ],
   "films": [
@@ -221,7 +239,7 @@
       "title": "Taste of Thoothukudi",
       "type": "Culinary story",
       "label": "FILM / RESTAURANT",
-      "meta": "00:45",
+      "meta": "00:50",
       "client": "Thamira Restaurant",
       "goal": "Turn culinary craft, food close-ups, and ambience into packed tables every weekend.",
       "format": "16:9 brand story",
@@ -229,14 +247,16 @@
         "restaurants",
         "everything"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/film-thamira.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1bjUKtAvZ5kM3dOdchkMXlke17cr-WtV_",
+      "durationSeconds": 50,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Driven by Trust",
       "type": "Automotive story",
       "label": "FILM / AUTOMOTIVE",
-      "meta": "00:50",
+      "meta": "01:04",
       "client": "MM Cars",
       "goal": "Showcase verified pre-owned cars and build buyer trust through transparent customer stories.",
       "format": "16:9 brand film",
@@ -244,14 +264,16 @@
         "showrooms",
         "everything"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/film-mmcars.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1u0sj1POUWdOMAonb9O2mPP5eoXNzWkZJ",
+      "durationSeconds": 64,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "The AI Revolution in Tuticorin",
       "type": "Summit & vision",
       "label": "FILM / EDUCATION",
-      "meta": "01:05",
+      "meta": "00:49",
       "client": "ThoorigAI Infotech",
       "goal": "Full coverage of AICCI National Startup Summit and student career transformations.",
       "format": "16:9 summit film",
@@ -259,8 +281,10 @@
         "education",
         "everything"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/film-thoorigai.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1SqyVgMzehDl07sCtRMoMT4DyeNAyhiAH",
+      "durationSeconds": 49,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     }
   ],
   "speed": [
@@ -309,8 +333,10 @@
         "restaurants",
         "everything"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/case-thamira.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1qxJ4y4hQYSbQhTK_drXo9lytd2YqhnFA",
+      "durationSeconds": 25,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "MM Cars",
@@ -335,8 +361,10 @@
         "showrooms",
         "everything"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/case-mmcars.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1cRfmHJ9RzmHjUTU9FTe_AcScLfjq1-Vs",
+      "durationSeconds": 19,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "Surya Mobiles & Appliances",
@@ -361,8 +389,10 @@
         "showrooms",
         "everything"
       ],
-      "posterSrc": "",
-      "videoSrc": ""
+      "posterSrc": "/images/posters/case-surya.webp",
+      "videoSrc": "https://drive.google.com/uc?export=download&id=1LSj3pjS9SOUvG368r2zmeOki5KUpWjfF",
+      "durationSeconds": 10,
+      "uploadDate": "2026-09-30T10:00:00+05:30"
     },
     {
       "title": "ThoorigAI Infotech",
@@ -388,7 +418,9 @@
         "everything"
       ],
       "posterSrc": "/images/posters/thoorigai-poster.jpg",
-      "videoSrc": "/videos/thoorigai-case.mp4"
+      "videoSrc": "/videos/thoorigai-case.mp4",
+      "durationSeconds": 67,
+      "uploadDate": "2026-12-02T08:51:39+05:30"
     }
   ],
   "packages": [
@@ -680,7 +712,7 @@
       "id": "work-results",
       "category": "Working Together",
       "question": "What kind of results can a Thoothukudi business expect?",
-      "answer": "Across our active clients (Thamira Restaurant, MM Cars, Surya Mobiles, ThoorigAI Infotech), we generated 6,300+ new followers, up to 6.1x follower growth, and 13.6K+ top reel views, alongside direct increases in customer walk-ins and sales."
+      "answer": "Across our active clients (Thamira Restaurant, MM Cars, Surya Mobiles, ThoorigAI Infotech), we generated 6,300+ new followers, up to 6.1x follower growth, and 13.6K–18.2K top reel views, alongside direct increases in customer walk-ins and sales."
     },
     {
       "id": "work-call-first",
@@ -853,6 +885,7 @@
     "siteName": "27 Creative Studio",
     "url": "https://27creativestudio.vercel.app",
     "locale": "en-IN",
+    "lastUpdated": "2026-12-29T00:00:00Z",
     "ogTitle": "27 Creative Studio — Reels, Ad Films & Growth | Thoothukudi",
     "ogDescription": "27 Creative Studio is a Thoothukudi digital marketing agency directing and shooting high-engagement Reels, brand videos, and content for real business growth.",
     "ogImage": "/images/og-preview.png",

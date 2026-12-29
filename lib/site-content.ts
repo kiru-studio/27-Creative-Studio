@@ -30,6 +30,8 @@ export type WorkItem = {
   shot?: string;
   posterSrc?: string;
   videoSrc?: string;
+  durationSeconds?: number;
+  uploadDate?: string;
   handle?: string;
   location?: string;
   growthMultiplier?: string;
@@ -59,6 +61,8 @@ export type SiteContent = {
     posterLabel: string;
     posterSrc?: string;
     videoSrc?: string;
+    durationSeconds?: number;
+    uploadDate?: string;
     eyebrow?: string;
     cameraReadout?: {
       resolution: string;
@@ -130,6 +134,7 @@ export type SiteContent = {
     siteName: string;
     url: string;
     locale: string;
+    lastUpdated?: string;
     ogTitle: string;
     ogDescription: string;
     ogImage: string;

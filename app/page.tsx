@@ -12,6 +12,16 @@ export const revalidate = 3600;
 
 const siteUrl = getSiteBaseUrl();
 
+function formatIsoDuration(seconds?: number): string | undefined {
+  if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return undefined;
+  const total = Math.round(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  if (mins > 0 && secs > 0) return `PT${mins}M${secs}S`;
+  if (mins > 0) return `PT${mins}M`;
+  return `PT${secs}S`;
+}
+
 export const metadata: Metadata = {
   title: siteContent.seo.title,
   description: siteContent.seo.description,
@@ -25,11 +35,26 @@ export const metadata: Metadata = {
     siteName: siteContent.seo.siteName,
     locale: "en_IN",
     type: "website",
+    images: [
+      siteContent.seo.ogImage && siteContent.seo.ogImage !== "/images/og-preview.png"
+        ? {
+            url: siteContent.seo.ogImage,
+            alt: siteContent.seo.ogTitle,
+          }
+        : {
+            url: "/images/og-preview.png",
+            width: 2400,
+            height: 1260,
+            alt: siteContent.seo.ogTitle,
+            type: "image/png",
+          },
+    ],
   },
   twitter: {
     card: siteContent.seo.twitterCard,
     title: siteContent.seo.twitterTitle,
     description: siteContent.seo.twitterDescription,
+    images: [siteContent.seo.twitterImage || siteContent.seo.ogImage || "/images/og-preview.png"],
   },
 };
 
@@ -177,6 +202,7 @@ export default function Page() {
   ];
 
   if (heroVideoUrl || heroDriveEmbedUrl) {
+    const heroDuration = formatIsoDuration(siteContent.hero.durationSeconds);
     graph.push({
       "@type": "VideoObject",
       "@id": `${siteUrl}/#hero-reel`,
@@ -184,7 +210,8 @@ export default function Page() {
       description: siteContent.hero.body,
       thumbnailUrl: [heroPosterUrl],
       ...(heroDriveEmbedUrl ? { embedUrl: heroDriveEmbedUrl } : { contentUrl: heroVideoUrl }),
-      uploadDate: "2026-11-19T06:00:00+05:30",
+      ...(heroDuration ? { duration: heroDuration } : {}),
+      uploadDate: siteContent.hero.uploadDate || siteContent.seo.lastUpdated || "2026-11-19T06:00:00+05:30",
       publisher: {
         "@id": `${siteUrl}/#organization`,
       },
@@ -213,6 +240,7 @@ export default function Page() {
     const thumbUrl = rawThumb.startsWith("/")
       ? `${siteUrl}${rawThumb}`
       : resolveRenderImage(rawThumb, 1280).src;
+    const itemDuration = formatIsoDuration(item.durationSeconds);
 
     graph.push({
       "@type": "VideoObject",
@@ -222,7 +250,8 @@ export default function Page() {
         item.goal || item.result || `${item.type} produced by 27 Creative Studio`,
       thumbnailUrl: [thumbUrl],
       ...(driveEmbed ? { embedUrl: driveEmbed } : { contentUrl: fullUrl }),
-      uploadDate: "2026-11-19T06:00:00+05:30",
+      ...(itemDuration ? { duration: itemDuration } : {}),
+      uploadDate: item.uploadDate || siteContent.seo.lastUpdated || "2026-11-19T06:00:00+05:30",
       publisher: {
         "@id": `${siteUrl}/#organization`,
       },
